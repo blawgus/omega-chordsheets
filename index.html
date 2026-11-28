@@ -434,7 +434,10 @@ function header(page,P,ki,n){
  const o=page.ops,t=clean(P.meta.title||'Zonder titel');let ts=22;while(ts>14&&tw(t,ts,1)>128)ts--;
  o.push({x:MX,y:24,s:ts,b:1,str:t});
  if(P.meta.subtitle)o.push({x:MX,y:30.5,s:10,str:P.meta.subtitle});
- const parts=[];if(ki)parts.push('Toonsoort: '+ki.name);else if(n)parts.push('Transponeren: '+(n>0?'+':'')+n);
+ /* x_capo (alleen gezet door de viewer in gitaarmodus): de akkoorden zijn grepen, de toonsoort is wat klinkt */
+ const parts=[],cp=+P.meta.x_capo||0;
+ if(ki&&cp){const snd=keyOf(P.meta,n+cp);parts.push('Toonsoort: '+(snd?snd.name:ki.name),'Capo '+cp+' ('+ki.name+'-vorm)')}
+ else if(ki)parts.push('Toonsoort: '+ki.name);else if(n)parts.push('Transponeren: '+(n>0?'+':'')+n);
  if(P.meta.tempo)parts.push('BPM: '+P.meta.tempo);if(P.meta.time)parts.push('Maat: '+P.meta.time);
  if(parts.length)o.push({x:MX,y:P.meta.subtitle?36:30.5,s:10,str:parts.join('  |  ')});
  const lw=13,lh=lw*LOGO_H/LOGO_W,txt='OMEGA KERK',tx=PW-MX-tw(txt,11,1);
@@ -459,12 +462,13 @@ function coverPages(sl,items){
   page.ops.push({x:MX,y,s:8,b:1,c:g,str:'#'},{x:MX+10,y,s:8,b:1,c:g,str:'NUMMER'},{x:MX+126,y,s:8,b:1,c:g,str:'TOONSOORT'},{x:MX+152,y,s:8,b:1,c:g,str:'BPM'},{x:MX+167,y,s:8,b:1,c:g,str:'MAAT'});
   y+=2.4;page.ops.push({k:'rect',x:MX,y,w:CW,h:0.4,c:'#141414'})};
  np();
- items.forEach((it,i)=>{const m=metaOf(it.song),k=keyOf(m,it.semi),rh=m.subtitle?13:10;
+ items.forEach((it,i)=>{const m=metaOf(it.song),cp=+m.x_capo||0,k=keyOf(m,it.semi+cp),rh=m.subtitle||cp?13:10;
   if(y+rh>BOT-2)np();
   let t=clean(titleOf(it.song));while(t.length>3&&tw(t,13,1)>112)t=t.slice(0,-2).trim()+'…';
   const ty=y+7,o=page.ops;
   o.push({x:MX,y:ty,s:13,b:1,c:'#9a9a9a',str:String(i+1)},{x:MX+10,y:ty,s:13,b:1,str:t});
   if(m.subtitle)o.push({x:MX+10,y:ty+4.8,s:9,c:'#666666',str:m.subtitle});
+  if(cp)o.push({x:MX+126,y:ty+4.8,s:8,c:'#666666',str:'capo '+cp});
   o.push({x:MX+126,y:ty,s:12,b:1,str:k?k.name:'-'},{x:MX+152,y:ty,s:11,str:(m.tempo||'-').trim()||'-'},{x:MX+167,y:ty,s:11,str:(m.time||'-').trim()||'-'});
   y+=rh;o.push({k:'rect',x:MX,y,w:CW,h:0.2,c:'#d6d6d6'});
  });

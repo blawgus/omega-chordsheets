@@ -1,7 +1,10 @@
-// Service worker: makes the installed app work offline.
+// Service worker: makes the installed app (editor and viewer) work offline.
 // Network first (so updates arrive by themselves), cache as fallback when offline.
-const V = 'omega-bdd21ce4fc';
-const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
+// Only same-origin requests: Firestore data and the Firebase login library are not cached here
+// (the viewer keeps its own copy of opened setlists in localStorage).
+const V = 'omega-8d1ffba7af';
+const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
+  'viewer/', 'viewer/index.html', 'viewer/manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -21,7 +24,10 @@ self.addEventListener('fetch', e => {
     } catch (err) {
       const hit = await c.match(r, { ignoreSearch: true });
       if (hit) return hit;
-      if (r.mode === 'navigate') { const idx = await c.match('index.html'); if (idx) return idx; }
+      if (r.mode === 'navigate') {
+        const idx = await c.match(new URL(r.url).pathname.includes('/viewer/') ? 'viewer/index.html' : 'index.html');
+        if (idx) return idx;
+      }
       throw err;
     }
   })());

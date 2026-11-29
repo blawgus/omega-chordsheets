@@ -2,7 +2,7 @@
 // Network first (so updates arrive by themselves), cache as fallback when offline.
 // Only same-origin requests: Firestore data and the Firebase login library are not cached here
 // (the viewer keeps its own copy of opened setlists in localStorage).
-const V = 'omega-0ab85b132e';
+const V = 'omega-c27469cadf';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
   'viewer/', 'viewer/index.html', 'viewer/manifest.webmanifest'];
 

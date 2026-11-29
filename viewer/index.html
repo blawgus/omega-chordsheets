@@ -82,6 +82,10 @@ main{max-width:760px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)
 .home p{color:var(--mute);margin:0 auto 26px;max-width:380px}
 .home h2{text-align:left;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);margin:0 4px 8px}
 .home .songs{text-align:left}
+.add{display:flex;gap:8px;max-width:420px;margin:0 auto 28px}
+.add input{flex:1;min-height:46px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;font-size:16px}
+.add input:focus{outline:2px solid var(--y);outline-offset:-1px}
+.add .btn{margin:0;padding:0 14px}
 .center{display:grid;place-items:center;text-align:center;padding:70px 20px;color:var(--mute)}
 .center h2{color:var(--ink);margin:10px 0 6px;font-size:20px}
 .spin{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--y);animation:sp 0.8s linear infinite}
@@ -469,6 +473,30 @@ function setCapo(it,v){v=Math.max(0,Math.min(9,v));if(v===bestCapo(soundKey(it))
 const pdfItem=it=>{const c=capoOf(it);return{song:c?{...it.song,text:'{x_capo: '+c+'}\n'+it.song.text}:it.song,semi:shapeSemi(it)}};
 const titleOfDoc=s=>(parse(s.text).meta.title||s.title||'Zonder titel').trim();
 
+/* ===== iPhone: een app op het beginscherm heeft eigen opslag, los van Safari =====
+   Dus wat in Safari is geopend, kent de app niet. Daarom:
+   - in Safari (iPhone) staan de geopende setlists in de adresbalk (?s=id.id) en is het manifest weg,
+     zodat "Zet op beginscherm" precies die url als start-url bewaart;
+   - de app neemt bij het starten de setlists uit ?s= en uit de # over in zijn eigen lijst en begint op het beginscherm;
+   - en op het beginscherm kun je altijd een link plakken. */
+const IOS=typeof navigator.standalone==='boolean',IOSAPP=navigator.standalone===true;
+const idFrom=t=>{t=String(t||'').trim();const m=t.match(/#([A-Za-z0-9]{12,40})/)||t.match(/^([A-Za-z0-9]{12,40})$/);return m?m[1]:''};
+function addRecent(ids){
+ const nw=[...new Set(ids)].filter(id=>/^[A-Za-z0-9]{12,40}$/.test(id)&&!st.recent.some(x=>x.id===id));if(!nw.length)return;
+ st.recent=[...st.recent,...nw.map(id=>({id,name:'',date:''}))].slice(0,15);saveSt();
+ for(const id of nw)fetch(FSB+'/setlists/'+encodeURIComponent(id)+'?key='+FB.apiKey).then(async r=>{
+  if(r.status===403||r.status===404)st.recent=st.recent.filter(x=>x.id!==id);
+  else if(r.ok){const sl=df((await r.json()).fields),x=st.recent.find(x=>x.id===id);if(x){x.name=sl.name||'Setlist';x.date=sl.date||''}}
+  else return;
+  saveSt();if(!hashParts().id)render()}).catch(()=>{});
+}
+if(IOSAPP){const q=new URLSearchParams(W.location.search),ids=(q.get('s')||'').split('.').filter(Boolean),h=hashParts().id;
+ if(h)ids.unshift(h);
+ if(ids.length||W.location.search){addRecent(ids);history.replaceState(null,'',W.location.pathname)}}
+else if(IOS){const m=document.querySelector('link[rel=manifest]');m&&m.remove()}
+function iosUrl(){if(!IOS||IOSAPP)return;const ids=st.recent.map(x=>x.id).slice(0,15).join('.'),u=W.location.pathname+(ids?'?s='+ids:'')+W.location.hash;
+ if(u!==W.location.pathname+W.location.search+W.location.hash)try{history.replaceState(null,'',u)}catch(e){}}
+
 /* ===== routes: #<setlist>  of  #<setlist>/<nummer> ===== */
 function hashParts(){const h=decodeURIComponent(W.location.hash.slice(1)),[id,n]=h.split('/');return{id:id||'',n:n?Math.max(1,parseInt(n,10)||1):0}}
 async function route(){const{id,n}=hashParts();closeMenu();
@@ -489,9 +517,10 @@ function topbar(kind){
 }
 function homeHTML(){
  const r=st.recent;
- return`<main><div class="home">${logoSvg('big')}<h1>Omega Chordsheets</h1><p>Open de link van een setlist die je hebt gekregen, bijvoorbeeld in WhatsApp. Daarna staat hij ook hier.</p>
+ return`<main><div class="home">${logoSvg('big')}<h1>Omega Chordsheets</h1><p>${IOSAPP?'Op de iPhone opent een link altijd in Safari, niet in deze app. Houd de link in WhatsApp ingedrukt, kies <b>Kopieer</b> en plak hem hieronder. Daarna staat de setlist ook hier.':'Open de link van een setlist die je hebt gekregen, bijvoorbeeld in WhatsApp. Daarna staat hij ook hier. Je kunt de link ook hieronder plakken.'}</p>
+ <form class="add" id="addf"><input id="addi" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Plak de link van een setlist" aria-label="Link van een setlist">${navigator.clipboard&&navigator.clipboard.readText?`<button type="button" class="btn" id="paste">Plakken</button>`:''}<button class="btn pri">Openen</button></form>
  ${r.length?`<h2>Eerder geopend</h2><ul class="songs">${r.map(x=>{const d=x.date?new Date(x.date+'T12:00'):null,ok=d&&!isNaN(d);
-  return`<li><a href="#${esc(x.id)}"><span class="dt">${ok?`<b>${d.getDate()}</b>${MONTHS[d.getMonth()]}`:ic('list')}</span><span class="t"><b>${esc(x.name)}</b><small>${esc(dateLong(x.date))}</small></span>${ic('chev')}</a></li>`}).join('')}</ul>`:''}</div></main>`;
+  return`<li><a href="#${esc(x.id)}"><span class="dt">${ok?`<b>${d.getDate()}</b>${MONTHS[d.getMonth()]}`:ic('list')}</span><span class="t"><b>${esc(x.name||'Setlist laden…')}</b><small>${esc(dateLong(x.date))}</small></span>${ic('chev')}</a></li>`}).join('')}</ul>`:''}</div></main>`;
 }
 function listHTML(){
  return`<main><div class="hero"><h1>${esc(data.name)}</h1><p>${esc([dateLong(data.date),plural(data.items.length,'nummer','nummers')].filter(Boolean).join(' · '))}</p>
@@ -542,7 +571,7 @@ function render(){
  else A.innerHTML=`<div class="top">${topbar(kind)}</div>${body}`;
  const view=kind+':'+(data?data.id:'')+':'+cur;if(view!==lastView){lastView=view;W.scrollTo(0,0)}
  document.title=kind==='song'?titleOfDoc(data.items[cur].song)+' · '+data.name:kind==='list'?data.name:'Omega Setlists';
- wake();
+ wake();iosUrl();
 }
 
 /* ===== menu ===== */
@@ -576,6 +605,10 @@ $('#app').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
  else if(b.id==='chd'){st.chords=!st.chords;saveSt();render()}
  else if(b.id==='zi'||b.id==='zo'){st.zoom=Math.round(Math.max(0.7,Math.min(1.9,st.zoom+(b.id==='zi'?0.1:-0.1)))*10)/10;saveSt();render()}
 });
+function openLink(t){const id=idFrom(t);if(!id){toast('Dat is geen link van een setlist');return false}W.location.hash=id;return true}
+$('#app').addEventListener('submit',e=>{if(e.target.id!=='addf')return;e.preventDefault();openLink($('#addi').value)});
+$('#app').addEventListener('click',async e=>{if(!e.target.closest('#paste'))return;
+ try{const t=await navigator.clipboard.readText();if(!openLink(t))$('#addi').value=t}catch(x){toast('Plakken lukt niet. Houd het veld ingedrukt en kies Plak.');$('#addi').focus()}});
 /* vegen naar het vorige of volgende nummer */
 let tx=null;
 W.addEventListener('touchstart',e=>{tx=e.touches.length===1&&cur>=0?{x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}:null},{passive:true});

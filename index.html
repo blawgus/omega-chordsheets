@@ -111,7 +111,8 @@ body.mini .sbf{justify-content:center}
 .kb.tr{border-color:var(--y);color:var(--ink)}
 .lf{padding:8px 16px;font-size:12px;color:var(--faint);border-top:1px solid var(--line)}
 .empty{padding:28px 14px;color:var(--mute);text-align:center;font-size:13.5px;list-style:none}
-.list li.it{display:flex;align-items:center;border-radius:8px;user-select:none;touch-action:none}
+.list li.it{display:flex;align-items:center;border-radius:8px;user-select:none}
+.grip{touch-action:none}
 .list li.it:hover{background:var(--hover)}
 .list li.it.on{background:var(--sel)}
 .list li.it .row{background:none;padding-left:2px}
@@ -239,6 +240,33 @@ dialog p{margin:6px 0}
 
 @media(max-width:1000px){.main,body.mini .main{grid-template-columns:62px 250px minmax(0,1fr)}#editor,#preview{grid-column:3;grid-row:1}body.show-prev #editor{display:none}body:not(.show-prev) #preview{display:none}.vt{display:inline-flex}.pill{max-width:24vw}}
 @media(max-width:700px){.tb .appname{display:none}.keys{grid-template-columns:1fr}}
+/* telefoon: één scherm tegelijk (setlists -> lijst -> nummer), terugknop in de titelbalk */
+#back{display:none}
+@supports(height:100dvh){html,body{height:100dvh}}
+@media(max-width:700px){
+ .main,body.mini .main{grid-template-columns:minmax(0,1fr);padding:0;gap:0}
+ .main>.pane,#sb,#list,#editor,#preview{grid-column:1;grid-row:1;border-radius:0}
+ body[data-ms=nav] :is(#list,#editor,#preview),body[data-ms=list] :is(#sb,#editor,#preview),body[data-ms=song] :is(#sb,#list){display:none!important}
+ body[data-ms=song].show-prev #editor,body[data-ms=song]:not(.show-prev) #preview{display:none!important}
+ body:not([data-ms=nav]) #back{display:inline-flex}
+ body:not([data-ms=song]) .vt{display:none}
+ #helpb,.sbf{display:none}
+ .tb{padding:0 6px;gap:2px}
+ .pill{max-width:30vw;padding:0 8px}
+ .sb{padding:10px 8px}
+ .nav,.set{min-height:52px}
+ .row{min-height:56px}
+ input[type=text],input[type=search],input[type=date],select,textarea,.mgrid input,.mgrid select{font-size:16px}
+ textarea{padding:12px 12px}
+ .eh{padding:8px 4px 8px 12px}
+ .tools{padding:6px 8px}
+ .grip{padding:0 10px 0 8px;font-size:16px;align-self:stretch;display:flex;align-items:center;touch-action:none}
+ li.it .x{opacity:1}
+ .ph{padding:6px 8px}
+ .pages{padding:10px}
+ .welcome{align-items:end}
+ .wbox{margin:0;border-radius:16px 16px 0 0;max-width:none;width:100%}
+}
 </style>
 </head>
 <body>
@@ -543,6 +571,7 @@ const qSongs=new Set(),qSets=new Set();let saveT;
 function markSong(id){qSongs.add(id);schedule();cloudMark('s',id)}
 function markSet(id){qSets.add(id);schedule();cloudMark('l',id)}
 function schedule(){
+ if(mode==='cloud'){qSongs.clear();qSets.clear();cacheSave();return}
  if(mode!=='fs'){try{localStorage.setItem(KEY,JSON.stringify({songs:lib.songs,setlists:lib.setlists,settings:lib.settings}))}catch(e){}qSongs.clear();qSets.clear();return}
  saveState='busy';stateUI();clearTimeout(saveT);saveT=setTimeout(flush,500);
 }
@@ -568,7 +597,7 @@ async function flush(){
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('omega-chordsheets',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 async function storeRoot(h){try{const d=await idb();d.transaction('h','readwrite').objectStore('h').put(h,'root')}catch(e){}}
 async function loadRoot(){try{const d=await idb();return await new Promise(r=>{const g=d.transaction('h').objectStore('h').get('root');g.onsuccess=()=>r(g.result||null);g.onerror=()=>r(null)})}catch(e){return null}}
-async function readDir(dir,ext){const out=[];for await(const [n,h] of dir.entries()){if(h.kind==='file'&&n.toLowerCase().endsWith(ext)){try{out.push({file:n,content:await(await h.getFile()).text()})}catch(e){}}}return out}
+async function readDir(dir,ext){const out=[];for await(const [n,h] of dir.entries()){if(h.kind==='file'&&n.toLowerCase().endsWith(ext)){try{const f=await h.getFile();out.push({file:n,content:await f.text(),mt:f.lastModified||0})}catch(e){}}}return out}
 async function openRoot(h){
  const isLib=h.name.toLowerCase()==='library',libDir=isLib?h:await h.getDirectoryHandle('Library',{create:true});
  dirs={songs:await libDir.getDirectoryHandle('Nummers',{create:true}),setlists:await libDir.getDirectoryHandle('Setlists',{create:true}),
@@ -576,14 +605,15 @@ async function openRoot(h){
  rootDir=h;mode='fs';
  const songs=await readDir(dirs.songs,'.cho'),sets=await readDir(dirs.setlists,'.json');
  lib.songs=songs.map(f=>{const c=f.content.replace(/^\uFEFF/,''),m=c.match(HDR);let o={};if(m){try{o=JSON.parse(m[1])}catch(e){}}
-  const id=o.id||uid();if(!m)qSongs.add(id);return{id,cid:o.cid||null,semi:o.semi||0,cols:o.cols||2,fs:o.fs||null,text:m?c.slice(m[0].length):c,_file:f.file}});
- lib.setlists=sets.map(f=>{try{const o=JSON.parse(f.content.replace(/^\uFEFF/,''));return{id:o.id||uid(),name:o.name||'',date:o.date||'',cover:!!o.cover,shared:!!o.shared,cid:o.cid||null,items:arr(o.items),_file:f.file}}catch(e){return null}}).filter(Boolean);
+  const id=o.id||uid();if(!m)qSongs.add(id);return{id,cid:o.cid||null,semi:o.semi||0,cols:o.cols||2,fs:o.fs||null,text:m?c.slice(m[0].length):c,_file:f.file,_mt:f.mt}});
+ lib.setlists=sets.map(f=>{try{const o=JSON.parse(f.content.replace(/^\uFEFF/,''));return{id:o.id||uid(),name:o.name||'',date:o.date||'',cover:!!o.cover,shared:!!o.shared,cid:o.cid||null,items:arr(o.items),_file:f.file,_mt:f.mt}}catch(e){return null}}).filter(Boolean);
  if(!lib.songs.length){const sd=seedLib();lib.songs=sd.songs.map(x=>({...x,_file:null}));lib.songs.forEach(x=>qSongs.add(x.id));
   if(lib.songs.length){const it=lib.songs.map(x=>({uid:uid(),song:x.id,semi:0}));lib.setlists.push({id:uid(),name:'Youth Takeover',date:'',cover:false,items:it,_file:null});qSets.add(lib.setlists[lib.setlists.length-1].id)}}
  if(qSongs.size||qSets.size)schedule();
  $('#welcome').hidden=true;view='lib';songId=(sorted()[0]||{}).id||null;slId=null;slItem=null;renderAll();doAction();cloudAfterOpen();
 }
 async function boot(){
+ if(CLOUDLIB){mode='cloud';cacheLoad();songId=(sorted()[0]||{}).id||null;renderAll();if(!prefs.cloud)cloudWelcome();return}
  let d=null;try{d=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
  lib=d&&Array.isArray(d.songs)?{songs:d.songs,setlists:d.setlists||[],settings:d.settings||{footer:'Omega Kerk'}}:seedLib();
  songId=(sorted()[0]||{}).id||null;renderAll();
@@ -594,6 +624,7 @@ async function boot(){
  else{$('#welcome').hidden=false}
 }
 async function welcomeGo(){
+ if(mode==='cloud'){await cloudLogin();return}
  try{
   if(W.__h){const h=W.__h;if(await h.requestPermission({mode:'readwrite'})==='granted'){await openRoot(h);return}}
   const h=await showDirectoryPicker({id:'omega',mode:'readwrite',startIn:'documents'});
@@ -606,7 +637,8 @@ async function pickOther(){W.__h=null;await welcomeGo()}
 function showWelcome(){W.__h=null;$('#wtxt').textContent='Kies de map Omega Chordsheets in je Documenten.';$('#wgo').textContent='Map kiezen';$('#welcome').hidden=false}
 function stateUI(){
  const st=$('#st');if(!st)return;let c='pill',t,tip='';
- if(mode!=='fs'){c+=' off';t=FSOK?'Niet gekoppeld aan een map':'Opgeslagen in deze browser';tip=FSOK?'Klik om je map Omega Chordsheets te kiezen':''}
+ if(mode==='cloud'){t=!cUser?'Niet ingelogd':cState==='err'?'Niet online opgeslagen':cState==='busy'?'Opslaan…':'Online opgeslagen';c+=!cUser?' off':cState==='err'?' warn':cState==='busy'?' busy':'';tip=cState==='err'?cErr:cUser?'Je bibliotheek staat online; je pc haalt de wijzigingen op.':'Log in om je bibliotheek te openen'}
+ else if(mode!=='fs'){c+=' off';t=FSOK?'Niet gekoppeld aan een map':'Opgeslagen in deze browser';tip=FSOK?'Klik om je map Omega Chordsheets te kiezen':''}
  else if(saveState==='busy'){c+=' busy';t='Opslaan…'}
  else if(saveState==='err'){c+=' warn';t='Opslaan mislukt';tip='Kon niet opslaan in de map. Herstart de app of kies de map opnieuw.'}
  else{t='Opgeslagen';tip='Alles staat in de map "'+rootDir.name+'"'}
@@ -620,81 +652,171 @@ async function savePdf(blob,name,msgEl){
  catch(e){say('Opslaan in de PDF-map mislukt.',true)}
 }
 
-/* ===== online bibliotheek (voor de viewer) =====
-   De map blijft de echte bibliotheek; elke wijziging gaat ook naar Firestore.
+/* ===== online bibliotheek (voor de viewer en de telefoon) =====
+   Op de pc blijft de map de echte bibliotheek; elke wijziging gaat ook naar Firestore, en cloudFull haalt wijzigingen
+   van andere apparaten (de telefoon) terug in de map. Op een telefoon (geen mappen-API) is Firestore zelf de bibliotheek (mode 'cloud').
    Inloggen met Google via de Firebase Auth SDK (alleen in de web-app op https); lezen en schrijven via de REST API.
    Elk nummer en elke setlist krijgt een willekeurige cloud-id (cid). Een gedeelde setlist opent met viewer/#<cid>. */
 const CLOUDOK=(()=>{try{return W.location.protocol==='https:'||W.location.hostname==='localhost'}catch(e){return false}})();
+/* telefoon of tablet (geen mappen-API): daar is de online kopie de bibliotheek, na inloggen */
+const CLOUDLIB=CLOUDOK&&!FSOK;
 const FBV='10.14.1';
-let fa=null,fauth=null,fload=null,cUser=null,cState='off',cErr='',cT=null,cRetry=null,cFullPending=false,cChain=Promise.resolve();
+let fa=null,fauth=null,fload=null,cUser=null,cState='off',cErr='',cT=null,cRetry=null,cFullPending=false,cChain=Promise.resolve(),lastFull=0;
 const cS=new Set(),cL=new Set(),cD=new Set();
 const rid=()=>{const a='abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789',b=new Uint8Array(20);crypto.getRandomValues(b);return[...b].map(x=>a[x%a.length]).join('')};
 const stab=v=>Array.isArray(v)?'['+v.map(stab).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stab(v[k])).join(',')+'}':JSON.stringify(v===undefined?null:v);
 function ensureCid(o,kind){if(!o.cid){o.cid=rid();(kind==='s'?qSongs:qSets).add(o.id);schedule()}return o.cid}
-function songDoc(s){const m=metaOf(s);return{title:titleOf(s),artist:(m.subtitle||'').trim(),key:(m.key||'').trim(),text:s.text,semi:s.semi||0,cols:s.cols===1?1:2,fs:s.fs||null}}
-function setDoc(sl){return{name:sl.name||'',date:sl.date||'',cover:!!sl.cover,shared:!!sl.shared,footer:prefs.footer||'',
- items:sl.items.map(it=>{const s=lib.songs.find(x=>x.id===it.song);return s&&s.cid?{song:s.cid,semi:it.semi??s.semi??0}:null}).filter(Boolean)}}
+function songDoc(s){const m=metaOf(s);return{id:s.id,title:titleOf(s),artist:(m.subtitle||'').trim(),key:(m.key||'').trim(),text:s.text,semi:s.semi||0,cols:s.cols===1?1:2,fs:s.fs||null}}
+function setDoc(sl){return{id:sl.id,name:sl.name||'',date:sl.date||'',cover:!!sl.cover,shared:!!sl.shared,footer:prefs.footer||'',
+ items:sl.items.map(it=>{const s=lib.songs.find(x=>x.id===it.song);return s&&s.cid?{uid:it.uid||'',song:s.cid,semi:it.semi??s.semi??0}:null}).filter(Boolean)}}
 const upd=(col,cid,d)=>({update:{name:DOCN+'/'+col+'/'+cid,fields:ff({...d,updated:new Date().toISOString()})}});
 async function commit(writes,tok){for(let i=0;i<writes.length;i+=400){const r=await fetch(FSB+':commit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({writes:writes.slice(i,i+400)})});if(!r.ok)throw{status:r.status}}}
 async function listAll(col,tok){const out=new Map();let pt='';
  do{const r=await fetch(FSB+'/'+col+'?pageSize=300'+(pt?'&pageToken='+encodeURIComponent(pt):''),{headers:{Authorization:'Bearer '+tok}});if(!r.ok)throw{status:r.status};
   const j=await r.json();for(const d of j.documents||[])out.set(d.name.split('/').pop(),df(d.fields));pt=j.nextPageToken||''}while(pt);
  return out}
-function cloudMark(k,id){if(!cUser)return;(k==='s'?cS:cL).add(id);cloudSoon()}
-function cloudDel(col,cid){if(!cUser||!cid)return;cD.add(col+'/'+cid);cloudSoon()}
-function cloudSoon(ms){clearTimeout(cT);cT=setTimeout(cloudPush,ms||1500);if(cState!=='err'){cState='busy';cloudUI()}}
+/* pc: per cid een vingerafdruk van wat er bij de laatste sync online stond. Daarmee ziet cloudFull wat waar gewijzigd is. */
+const SKEY='omega-chordsheets-sync';
+const hsh=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(Math.imul(h,33)^t.charCodeAt(i))>>>0;return h.toString(36)+'.'+t.length.toString(36)};
+const dh=d=>{const o={...d};delete o.updated;delete o.footer;return hsh(stab(o))};
+function knownGet(){try{return JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){return null}}
+function knownSet(k){try{localStorage.setItem(SKEY,JSON.stringify(k))}catch(e){}}
+/* telefoon: kopie van de online bibliotheek plus wat nog niet online staat, voor als er even geen internet is */
+const CKEY='omega-chordsheets-cloud';
+function cacheSave(){if(mode!=='cloud')return;try{localStorage.setItem(CKEY,JSON.stringify({songs:lib.songs,setlists:lib.setlists,pend:{s:[...cS],l:[...cL],d:[...cD]}}))}catch(e){}}
+function cacheLoad(){let d=null;try{d=JSON.parse(localStorage.getItem(CKEY)||'null')}catch(e){}
+ lib={songs:d&&Array.isArray(d.songs)?d.songs:[],setlists:d&&Array.isArray(d.setlists)?d.setlists:[],settings:{footer:prefs.footer}};
+ if(d&&d.pend){arr(d.pend.s).forEach(x=>cS.add(x));arr(d.pend.l).forEach(x=>cL.add(x));arr(d.pend.d).forEach(x=>cD.add(x))}}
+function cloudMark(k,id){if(!cUser&&mode!=='cloud')return;(k==='s'?cS:cL).add(id);cloudSoon()}
+function cloudDel(col,cid){if(!cid||(!cUser&&mode!=='cloud'))return;cD.add(col+'/'+cid);cloudSoon()}
+function cloudSoon(ms){cacheSave();if(!cUser)return;clearTimeout(cT);cT=setTimeout(cloudPush,ms||1500);if(cState!=='err'){cState='busy';cloudUI()}}
 const cq=f=>(cChain=cChain.then(f,f));
 function cloudFail(e){cState='err';cErr=e&&(e.status===403||e.status===401)?'Dit Google-account mag de online bibliotheek niet bijwerken':'Online bijwerken lukte niet (offline?). Ik probeer het straks opnieuw.';
  clearTimeout(cRetry);if(!(e&&e.status===403))cRetry=setTimeout(cloudFull,60000);cloudUI()}
-/* alleen de wijzigingen sturen */
-function cloudPush(){clearTimeout(cT);return cq(async()=>{
- if(!cUser||mode!=='fs'||(!cS.size&&!cL.size&&!cD.size))return;
+/* de wachtende wijzigingen sturen; true als het lukte */
+async function pushQueued(tok){
  const S=[...cS],Ls=[...cL],D=[...cD];cS.clear();cL.clear();cD.clear();
- try{const tok=await cUser.getIdToken(),w=[];
+ try{const w=[];
   for(const id of Ls){const sl=lib.setlists.find(x=>x.id===id);if(sl)for(const it of sl.items){const s=lib.songs.find(x=>x.id===it.song);if(s&&!s.cid){ensureCid(s,'s');S.push(s.id)}}}
   for(const id of new Set(S)){const s=lib.songs.find(x=>x.id===id);if(s)w.push(upd('songs',ensureCid(s,'s'),songDoc(s)))}
-  for(const id of Ls){const sl=lib.setlists.find(x=>x.id===id);if(sl)w.push(upd('setlists',ensureCid(sl,'l'),setDoc(sl)))}
+  for(const id of new Set(Ls)){const sl=lib.setlists.find(x=>x.id===id);if(sl)w.push(upd('setlists',ensureCid(sl,'l'),setDoc(sl)))}
   for(const p of D)if(!w.some(x=>x.update&&x.update.name===DOCN+'/'+p))w.push({delete:DOCN+'/'+p});
-  await commit(w,tok);cState=(cS.size||cL.size||cD.size)?'busy':'ok';
- }catch(e){S.forEach(x=>cS.add(x));Ls.forEach(x=>cL.add(x));D.forEach(x=>cD.add(x));cloudFail(e)}
+  await commit(w,tok);
+  if(mode==='fs'){const K=knownGet();if(K){for(const x of w){if(x.update)K[x.update.name.split('/').pop()]=dh(df(x.update.fields));else delete K[x.delete.split('/').pop()]}knownSet(K)}}
+  cacheSave();return true;
+ }catch(e){S.forEach(x=>cS.add(x));Ls.forEach(x=>cL.add(x));D.forEach(x=>cD.add(x));cacheSave();cloudFail(e);return false}}
+function cloudPush(){clearTimeout(cT);return cq(async()=>{
+ if(!cUser||(mode!=='fs'&&mode!=='cloud')||(!cS.size&&!cL.size&&!cD.size))return;
+ try{const tok=await cUser.getIdToken();if(await pushQueued(tok))cState=(cS.size||cL.size||cD.size)?'busy':'ok'}catch(e){cloudFail(e)}
  cloudUI()})}
-/* alles vergelijken: na het inloggen en na het openen van de map */
+/* alles vergelijken: na het inloggen, na het openen van de map en als je terugkomt in de app */
 function cloudFull(){return cq(async()=>{
- if(!cUser)return;if(mode!=='fs'){cFullPending=true;cloudUI();return}
+ if(!cUser)return;lastFull=Date.now();
+ if(mode==='cloud')return cloudLoad();
+ if(mode!=='fs'){cFullPending=true;cloudUI();return}
  cFullPending=false;clearTimeout(cRetry);cS.clear();cL.clear();cD.clear();cState='busy';cloudUI();
  try{const tok=await cUser.getIdToken(),R={songs:await listAll('songs',tok),setlists:await listAll('setlists',tok)};
+  /* K: stand van de vorige sync. Zonder K (eerste keer met deze versie) beslist de datum: online bijgewerkt na het bestand = online is nieuwer. */
+  const K0=knownGet(),first=!K0,K=K0||{},NK={},wr=new Map(),dels=[],orph=[],gone=[];let pulled=0,conflicts=0;
+  const wput=(col,cid,d)=>{wr.set(col+'/'+cid,upd(col,cid,d));NK[cid]=dh(d)};
+  /* na het ophalen: als de lokale vorm afwijkt (bijv. een ouder document zonder id), de lokale vorm online zetten */
+  const settle=(col,o,rh)=>{const d=(col==='songs'?songDoc:setDoc)(o),h=dh(d);if(h===rh)NK[o.cid]=rh;else wput(col,o.cid,d)};
+  hcommit();
   lib.songs.forEach(s=>ensureCid(s,'s'));lib.setlists.forEach(sl=>ensureCid(sl,'l'));
-  const want={songs:new Map(lib.songs.map(s=>[s.cid,songDoc(s)])),setlists:new Map(lib.setlists.map(sl=>[sl.cid,setDoc(sl)]))},w=[],orph=[];
+  const listOf=col=>col==='songs'?lib.songs:lib.setlists;
+  const newer=(r,o)=>Date.parse(r.updated||0)>(o._mt||0)+10000;
+  const pullSong=(o,r)=>{o.text=r.text||'';o.semi=r.semi||0;o.cols=r.cols===1?1:2;o.fs=r.fs||null;delete H[o.id];qSongs.add(o.id)};
+  const pullSet=(o,r)=>{o.name=r.name||'';o.date=r.date||'';o.cover=!!r.cover;o.shared=!!r.shared;
+   o.items=arr(r.items).map(i=>{const s=lib.songs.find(x=>x.cid===i.song);return s?{uid:i.uid||uid(),song:s.id,semi:i.semi??0}:null}).filter(Boolean);qSets.add(o.id)};
+  const freeId=x=>x&&!lib.songs.some(s=>s.id===x)&&!lib.setlists.some(s=>s.id===x)?x:uid();
+  /* online, niet in de map: nieuw (bijvoorbeeld op de telefoon gemaakt), tenzij het hier verwijderd is en online niet meer veranderde */
+  const fresh=(col,cid,r)=>!listOf(col).some(o=>o.cid===cid)&&!(!first&&K[cid]===dh(r));
+  let freshN=0;for(const col of['songs','setlists'])for(const[cid,r]of R[col])if(fresh(col,cid,r))freshN++;
+  let freshDo='pull';
+  if(freshN>5&&freshN>(R.songs.size+R.setlists.size)/2){const c=await ask('Online nummers ophalen?','Online staan '+freshN+' nummers en setlists die niet in je map "'+rootDir.name+'" staan. Wil je ze in deze map zetten? Kies "Nee" als je de verkeerde map hebt geopend.',['Ja, in deze map zetten','Nee, online verwijderen','Niets doen']);freshDo=c===0?'pull':c===1?'del':'skip'}
   for(const col of['songs','setlists']){
-   for(const[cid,d]of want[col]){const r=R[col].get(cid);if(r)delete r.updated;if(!r||stab(r)!==stab(d))w.push(upd(col,cid,d))}
-   for(const cid of R[col].keys())if(!want[col].has(cid))orph.push(col+'/'+cid)}
+   const S=col==='songs',list=listOf(col),doc=S?songDoc:setDoc,pull=S?pullSong:pullSet,rem=R[col];
+   for(const o of list.slice()){const d=doc(o),h=dh(d),r=rem.get(o.cid);
+    if(!r){if(!first&&K[o.cid]===h)gone.push([col,o]);else wput(col,o.cid,d);continue}
+    const rh=dh(r);if(rh===h){NK[o.cid]=h;continue}
+    const k=K[o.cid];
+    if(first?newer(r,o):k===h){pull(o,r);settle(col,o,rh);pulled++;continue}
+    if(!first&&S&&k!==undefined&&k!==rh){
+     /* op twee plekken gewijzigd: de online versie wint, de pc-versie blijft bewaard als kopie */
+     const c={...o,id:uid(),cid:null,_file:null,_mt:0,text:o.text.replace(/\{\s*(title|t)\s*:\s*([^}]*)\}/i,(m,a,b)=>`{title: ${b.trim()} (pc-versie)}`)};
+     lib.songs.push(c);qSongs.add(c.id);pull(o,r);settle(col,o,rh);wput('songs',ensureCid(c,'s'),songDoc(c));conflicts++;continue}
+    wput(col,o.cid,d);
+   }
+   for(const[cid,r]of rem){if(list.some(o=>o.cid===cid))continue;
+    if(!fresh(col,cid,r)){orph.push(col+'/'+cid);continue}
+    if(freshDo==='del'){dels.push(col+'/'+cid);continue}if(freshDo==='skip')continue;
+    const o=S?{id:freeId(r.id),cid,semi:0,cols:2,fs:null,text:'',_file:null}:{id:freeId(r.id),cid,name:'',date:'',cover:false,shared:false,items:[],_file:null};
+    list.push(o);pull(o,r);settle(col,o,dh(r));pulled++}
+  }
+  /* online verwijderd (op een ander apparaat) en hier niet meer gewijzigd: ook uit de map halen */
+  if(gone.length){const many=gone.length>5&&gone.length>(lib.songs.length+lib.setlists.length)/2;
+   if(!many||await ask('Ook uit je map verwijderen?',gone.length+' nummers en setlists zijn online verwijderd, bijvoorbeeld op je telefoon. Zal ik ze ook uit de map "'+rootDir.name+'" verwijderen?',['Ja, uit de map verwijderen','Nee, weer online zetten'])===0){
+    for(const[col,o]of gone){const list=listOf(col),i=list.indexOf(o);if(i>=0)list.splice(i,1);del(col,o._file);delete H[o.id];
+     if(col==='songs')for(const sl of lib.setlists){const n=sl.items.length;sl.items=sl.items.filter(it=>it.song!==o.id);if(n!==sl.items.length){qSets.add(sl.id);wput('setlists',sl.cid,setDoc(sl))}}}
+    pulled+=gone.length}
+   else for(const[col,o]of gone)wput(col,o.cid,(col==='songs'?songDoc:setDoc)(o))}
   if(orph.length){const tot=R.songs.size+R.setlists.size,many=orph.length>5&&orph.length>tot/2;
-   if(!many||await ask('Online bibliotheek opruimen?','Online staan '+orph.length+' nummers en setlists die niet in je map "'+rootDir.name+'" staan. Zal ik ze online verwijderen? Kies "Nee" als je de verkeerde map hebt geopend.',['Ja, online verwijderen','Nee, laten staan'])===0)
-    orph.forEach(p=>w.push({delete:DOCN+'/'+p}))}
-  await commit(w,tok);cState='ok';
+   if(!many||await ask('Online bibliotheek opruimen?','Online staan '+orph.length+' nummers en setlists die niet in je map "'+rootDir.name+'" staan. Zal ik ze online verwijderen? Kies "Nee" als je de verkeerde map hebt geopend.',['Ja, online verwijderen','Nee, laten staan'])===0)dels.push(...orph)}
+  await commit([...wr.values(),...dels.map(p=>({delete:DOCN+'/'+p}))],tok);knownSet(NK);cState='ok';
+  if(qSongs.size||qSets.size)schedule();
+  if(pulled){if(!song())songId=view==='lib'?((sorted()[0]||{}).id||null):null;if(view==='set'&&!setl()){view='lib';slId=null;slItem=null}if(slItem&&!curItem())slItem=null;renderAll();
+   toast(conflicts?plural(conflicts,'nummer is','nummers zijn')+' op twee plekken gewijzigd. De online versie staat nu in je map; jouw pc-versie staat erbij als “(pc-versie)”.':'Wijzigingen van online opgehaald ('+plural(pulled,'nummer of setlist','nummers en setlists')+').',null,{ms:conflicts?9000:4000})}
  }catch(e){cloudFail(e)}
  cloudUI()})}
+/* telefoon: de online bibliotheek laden (eerst wat hier nog niet online staat versturen) */
+async function cloudLoad(){clearTimeout(cRetry);cState='busy';cloudUI();
+ try{const tok=await cUser.getIdToken();
+  if((cS.size||cL.size||cD.size)&&!(await pushQueued(tok))){cloudUI();return}
+  const R={songs:await listAll('songs',tok),setlists:await listAll('setlists',tok)};
+  if(cS.size||cL.size||cD.size){cloudSoon(300);return}/* intussen bewerkt: niets overschrijven, eerst versturen */
+  const ids=new Set(),byCid=new Map();
+  const songs=[...R.songs].map(([cid,d])=>{let id=d.id||cid;if(ids.has(id))id=cid;ids.add(id);byCid.set(cid,id);return{id,cid,semi:d.semi||0,cols:d.cols===1?1:2,fs:d.fs||null,text:d.text||''}});
+  const sets=[...R.setlists].map(([cid,d])=>{let id=d.id||cid;if(ids.has(id))id=cid;ids.add(id);
+   return{id,cid,name:d.name||'',date:d.date||'',cover:!!d.cover,shared:!!d.shared,items:arr(d.items).map(i=>({uid:i.uid||uid(),song:byCid.get(i.song),semi:i.semi??0})).filter(i=>i.song)}});
+  hcommit();for(const s of songs){const o=lib.songs.find(x=>x.id===s.id);if(o&&o.text!==s.text)delete H[s.id]}
+  lib.songs=songs;lib.setlists=sets;
+  if(!song())songId=view==='lib'?((sorted()[0]||{}).id||null):null;
+  if(view==='set'&&!setl()){view='lib';slId=null;slItem=null}if(slItem&&!curItem())slItem=null;
+  cState='ok';cacheSave();renderAll();doAction();
+ }catch(e){cloudFail(e)}
+ cloudUI()}
 function cloudAfterOpen(){if(cUser||cFullPending)cloudFull()}
+function cloudRefresh(){if(cUser&&(mode==='fs'||mode==='cloud')&&Date.now()-lastFull>20000&&document.visibilityState!=='hidden'&&!document.querySelector('dialog[open]'))cloudFull()}
+function cloudWelcome(){$('#wtxt').textContent='Log in met je Google-account. Dan heb je hier dezelfde nummers en setlists als op je pc, en kun je ze ook hier bewerken.';$('#wgo').textContent='Inloggen met Google';$('#wother').hidden=true;$('#welcome').hidden=false}
 function fbLoad(){if(!CLOUDOK)return Promise.reject(new Error('Alleen in de web-app'));
  if(!fload)fload=(async()=>{const app=await import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-app.js`),au=await import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-auth.js`);
   fa=au;fauth=au.getAuth(app.initializeApp(FB));
-  au.onAuthStateChanged(fauth,u=>{const was=cUser;cUser=u||null;if(u&&!was){prefs.cloud=true;savePrefs();cloudFull()}if(!u){cState='off'}cloudUI();if($('#slshare'))renderList()});
+  au.onAuthStateChanged(fauth,u=>{const was=cUser;cUser=u||null;if(u&&!was){prefs.cloud=true;savePrefs();if(mode==='cloud')$('#welcome').hidden=true;cloudFull()}if(!u){cState='off';if(mode==='cloud')cloudWelcome()}cloudUI();if($('#slshare'))renderList()});
   return fauth})().catch(e=>{fload=null;throw e});
  return fload}
 async function cloudLogin(){
- try{const a=await fbLoad();const r=await fa.signInWithPopup(a,new fa.GoogleAuthProvider());if(r&&r.user&&!cUser){cUser=r.user;prefs.cloud=true;savePrefs();cloudFull()}cloudUI();toast('Ingelogd als '+(cUser.email||'Google-account')+'. Je bibliotheek wordt nu ook online bijgewerkt.');return true}
+ try{const a=await fbLoad();let r;
+  try{r=await fa.signInWithPopup(a,new fa.GoogleAuthProvider())}
+  catch(e){if(/popup-blocked|operation-not-supported/.test(e&&e.code||'')){await fa.signInWithRedirect(a,new fa.GoogleAuthProvider());return false}throw e}
+  if(r&&r.user&&!cUser){cUser=r.user;prefs.cloud=true;savePrefs();cloudFull()}
+  if(mode==='cloud')$('#welcome').hidden=true;
+  cloudUI();toast('Ingelogd als '+(cUser.email||'Google-account')+(mode==='cloud'?'. Je bibliotheek wordt geladen.':'. Je bibliotheek wordt nu ook online bijgewerkt.'));return true}
  catch(e){const c=e&&e.code||'';if(!/popup-closed|cancelled-popup/.test(c))toast('Inloggen lukte niet'+(c?' ('+c+')':navigator.onLine===false?' (geen internet)':'')+'.');return false}}
-async function cloudLogout(){if(!fauth)return;try{await fa.signOut(fauth)}catch(e){}cUser=null;cState='off';prefs.cloud=false;savePrefs();cloudUI();renderAll();toast('Uitgelogd. Je map wordt niet meer online bijgewerkt; gedeelde links blijven werken.')}
-function cloudText(){if(!CLOUDOK)return'Alleen in de web-app';if(!cUser)return'Niet ingelogd';if(mode!=='fs')return'Wacht tot je map open is';
- return cState==='busy'?'Online bijwerken…':cState==='err'?cErr:'Online bijgewerkt'}
-function cloudUI(){const b=$('#cloudb');if(!b||!CLOUDOK)return;b.hidden=false;const d=b.querySelector&&b.querySelector('.cdot');
- if(d)d.className='cdot '+(!cUser?'off':cState==='err'?'err':cState==='busy'||mode!=='fs'?'busy':'ok');b.title='Online: '+cloudText()}
+async function cloudLogout(){if(!fauth)return;
+ if(mode==='cloud'&&(cS.size||cL.size||cD.size)&&await ask('Nog niet alles staat online','Sommige wijzigingen zijn nog niet online opgeslagen (geen internet?). Als je nu uitlogt, ben je ze kwijt.',['Toch uitloggen','Annuleren'])!==0)return;
+ try{await fa.signOut(fauth)}catch(e){}cUser=null;cState='off';prefs.cloud=false;savePrefs();
+ if(mode==='cloud'){lib={songs:[],setlists:[],settings:lib.settings};cS.clear();cL.clear();cD.clear();try{localStorage.removeItem(CKEY)}catch(e){}songId=null;view='lib';slId=null;slItem=null;cloudUI();renderAll();cloudWelcome();return}
+ cloudUI();renderAll();toast('Uitgelogd. Je map wordt niet meer online bijgewerkt; gedeelde links blijven werken.')}
+function cloudText(){if(!CLOUDOK)return'Alleen in de web-app';if(!cUser)return'Niet ingelogd';if(mode!=='fs'&&mode!=='cloud')return'Wacht tot je map open is';
+ return cState==='busy'?'Online bijwerken…':cState==='err'?cErr:mode==='cloud'?'Online opgeslagen':'Online bijgewerkt'}
+function cloudUI(){stateUI();const b=$('#cloudb');if(!b||!CLOUDOK)return;b.hidden=false;const d=b.querySelector&&b.querySelector('.cdot');
+ if(d)d.className='cdot '+(!cUser?'off':cState==='err'?'err':cState==='busy'||(mode!=='fs'&&mode!=='cloud')?'busy':'ok');b.title='Online: '+cloudText()}
 const viewerLink=sl=>new URL('viewer/#'+sl.cid,W.location.href).href;
 async function copyLink(sl,msg){const l=viewerLink(sl);let ok=true;try{await navigator.clipboard.writeText(l)}catch(e){ok=false}
  toast(ok?msg||'Link gekopieerd':'Link: '+l,{label:'Openen',fn:()=>W.open(l,'_blank')})}
 async function shareSet(id){const sl=lib.setlists.find(x=>x.id===id);if(!sl)return;
  if(!CLOUDOK){toast('Delen kan alleen in de web-app ('+'blawgus.github.io/omega-chordsheets).');return}
- if(mode!=='fs'){toast('Kies eerst je map Omega Chordsheets.');return}
+ if(mode!=='fs'&&mode!=='cloud'){toast('Kies eerst je map Omega Chordsheets.');return}
  if(!cUser&&!(await cloudLogin()))return;
  ensureCid(sl,'l');sl.shared=true;markSet(sl.id);renderAll();await cloudPush();
  if(cState==='err'){toast('Delen lukte nog niet: '+cErr);return}
@@ -703,9 +825,10 @@ function unshareSet(id){const sl=lib.setlists.find(x=>x.id===id);if(!sl||!sl.sha
  toast('“'+(sl.name||'Setlist')+'” wordt niet meer gedeeld. De link werkt niet meer.',{label:'Ongedaan maken',fn:()=>{sl.shared=true;markSet(sl.id);renderAll()}},{undo:true})}
 function shareMenuItems(sl){if(!CLOUDOK)return[];return sl.shared?[{label:'Link kopiëren',icon:'link',fn:()=>copyLink(sl)},{label:'Openen in de viewer',icon:'eye',fn:()=>W.open(viewerLink(sl),'_blank')},{label:'Stoppen met delen',icon:'x',fn:()=>unshareSet(sl.id)}]:[{label:'Delen met de band…',icon:'share',fn:()=>shareSet(sl.id)}]}
 function cloudMenu(el){fbLoad().catch(()=>{});
- menuAt(el,cUser?[{head:cUser.email||'Ingelogd'},{label:cloudText(),icon:cState==='err'?'x':'check',disabled:true},{label:'Nu alles bijwerken',icon:'refresh',fn:()=>cloudFull()},'-',{label:'Uitloggen',icon:'logout',fn:cloudLogout}]
-  :[{head:'Online delen'},{label:'Inloggen met Google',icon:'cloud',fn:cloudLogin},{label:'Wat is dit?',icon:'help',fn:openSettings}])}
+ menuAt(el,cUser?[{head:cUser.email||'Ingelogd'},{label:cloudText(),icon:cState==='err'?'x':'check',disabled:true},{label:mode==='cloud'?'Opnieuw laden van online':'Nu alles bijwerken',icon:'refresh',fn:()=>cloudFull()},'-',{label:'Uitloggen',icon:'logout',fn:cloudLogout}]
+  :[{head:mode==='cloud'?'Online bibliotheek':'Online delen'},{label:'Inloggen met Google',icon:'cloud',fn:cloudLogin},{label:'Wat is dit?',icon:'help',fn:openSettings}])}
 W.addEventListener('online',()=>{if(cUser&&cState==='err')cloudFull()});
+document.addEventListener('visibilitychange',cloudRefresh);W.addEventListener('focus',cloudRefresh);
 
 /* ===== icons ===== */
 const ICONS={
@@ -733,6 +856,7 @@ const ICONS={
  cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/>',
  share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
  link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+ back:'<path d="m15 18-6-6 6-6"/>',
  refresh:'<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>',
  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
  keyboard:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M8 16h8M10 13h4"/>'
@@ -742,7 +866,7 @@ const logoSvg=c=>`<svg class="${c}" viewBox="0 0 ${LOGO_W} ${LOGO_H}" aria-hidde
 
 /* ===== ui ===== */
 document.getElementById('app').innerHTML=`<div class="app">
-<header class="tb">${logoSvg('logo')}<span class="appname">Omega Chordsheets</span><button class="pill" id="st"></button><span class="sp"></span>
+<header class="tb"><button class="tbb ico" id="back" aria-label="Terug">${ic('back')}</button>${logoSvg('logo')}<span class="appname">Omega Chordsheets</span><button class="pill" id="st"></button><span class="sp"></span>
 <span class="vt" id="vt"><button data-vt="edit" class="on">Bewerken</button><button data-vt="prev">Voorbeeld</button></span>
 <button class="tbb hl" id="install" hidden>${ic('install')}Installeren</button>
 <button class="tbb ico" id="cloudb" hidden aria-label="Online delen">${ic('cloud')}<span class="cdot off"></span></button>
@@ -833,7 +957,7 @@ $('#menu').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 $('#menu').addEventListener('keydown',e=>{const bs=[...$('#menu').querySelectorAll('button:not([disabled])')],i=bs.indexOf(document.activeElement);
  if(e.key==='ArrowDown'){e.preventDefault();(bs[i+1]||bs[0]).focus()}else if(e.key==='ArrowUp'){e.preventDefault();(bs[i-1]||bs[bs.length-1]).focus()}else if(e.key==='Tab'){e.preventDefault();closeMenu()}});
 document.addEventListener('pointerdown',e=>{if(!$('#menu').hidden&&!e.target.closest('#menu')){menuRet=null;closeMenu()}},true);
-W.addEventListener('resize',()=>{closeMenu();applyLayout()});
+let lastW=W.innerWidth;W.addEventListener('resize',()=>{if(W.innerWidth!==lastW){lastW=W.innerWidth;closeMenu()}applyLayout()});
 W.addEventListener('blur',()=>{menuRet=null;closeMenu()});
 
 /* ===== geschiedenis (ongedaan maken) per nummer ===== */
@@ -867,7 +991,13 @@ function setDirective(text,k,v,keep){
 
 /* ===== tekenen ===== */
 function applyTheme(){const mq=W.matchMedia&&W.matchMedia('(prefers-color-scheme: dark)');const d=prefs.theme==='dark'||(prefs.theme==='system'&&mq&&mq.matches);document.documentElement.dataset.theme=d?'dark':'light'}
-function applyLayout(){document.body.classList.toggle('mini',!!prefs.mini||(W.innerWidth||1400)<1180)}
+function applyLayout(){const w=W.innerWidth||1400;document.body.classList.toggle('mini',w>700&&(!!prefs.mini||w<1180))}
+/* telefoon: welk scherm (nav = setlists, list = bibliotheek of setlist, song = bewerken/voorbeeld); de terugknop van Android werkt via history */
+const isPhone=()=>(W.innerWidth||1400)<=700,MSR={nav:0,list:1,song:2};let ms='list';
+function msGo(s){if(s===ms)return;const deeper=MSR[s]>MSR[ms];ms=s;document.body.dataset.ms=s;
+ if(isPhone())try{deeper?history.pushState({ms:s},''):history.replaceState({ms:s},'')}catch(_){}}
+function msBack(){hcommit();if(history.state&&history.state.ms&&MSR[ms]>0&&isPhone())history.back();else{const s=ms==='song'?'list':'nav';ms=s;document.body.dataset.ms=s}}
+function setVt(prev){document.body.classList.toggle('show-prev',prev);document.querySelectorAll('#vt button').forEach(x=>x.classList.toggle('on',(x.dataset.vt==='prev')===prev))}
 function renderSidebar(){
  const sets=sortedSets();
  $('#sb').innerHTML=`<button class="nav ${view==='lib'?'on':''}" id="navlib" title="Bibliotheek">${ic('music')}<span class="lbl">Bibliotheek</span><span class="cnt">${lib.songs.length}</span></button>
@@ -895,7 +1025,7 @@ function renderRows(){
  const R=$('#rows');if(!R)return;
  if(view==='lib'){const list=sorted().filter(s=>matches(s,q));
   R.innerHTML=list.map(s=>{const m=metaOf(s),k=keyOf(m,s.semi||0);return`<li><button class="row ${s.id===songId?'on':''}" data-song="${esc(s.id)}" draggable="true"><span class="t"><b>${esc(titleOf(s))}</b><small>${esc(m.subtitle||'')}</small></span>${k?`<span class="kb${(s.semi||0)%12?' tr':''}"${(s.semi||0)%12?' title="Getransponeerd"':''}>${esc(k.name)}</span>`:''}</button></li>`}).join('')||`<li class="empty">${q?'Geen nummers gevonden.':'Nog geen nummers. Klik op <b>+ Nummer</b> of sleep .cho-bestanden hierheen.'}</li>`;
-  const lf=$('#lf');if(lf)lf.textContent=plural(lib.songs.length,'nummer','nummers')+' · rechtsklik voor meer opties';
+  const lf=$('#lf');if(lf)lf.textContent=plural(lib.songs.length,'nummer','nummers')+' · '+(W.matchMedia&&W.matchMedia('(pointer:coarse)').matches?'houd ingedrukt':'rechtsklik')+' voor meer opties';
  }else{const sl=setl();if(!sl)return;
   R.innerHTML=`<li><button class="row ${!slItem?'on':''}" id="slov">${ic('eye')}<span class="t"><b>Hele setlist</b><small>${plural(sl.items.length,'nummer','nummers')}${sl.cover?' + voorblad':''}</small></span></button></li>`+
    sl.items.map((it,i)=>{const s=lib.songs.find(x=>x.id===it.song);if(!s)return'';const k=keyOf(metaOf(s),it.semi??s.semi??0);
@@ -948,11 +1078,11 @@ function renderAll(){renderSidebar();renderList();renderEditor();renderPrev();st
 let tcT;function textChanged(){clearTimeout(tcT);tcT=setTimeout(()=>{renderPrev();renderRows();renderMeta()},180)}
 
 /* ===== acties ===== */
-function openSong(id){hcommit();songId=id;slItem=null;if(view!=='lib'){view='lib';slId=null}renderAll()}
-function openItem(u){const sl=setl(),it=sl&&sl.items.find(i=>i.uid===u);if(!it)return;hcommit();songId=it.song;slItem=u;renderAll()}
-function openSet(id){hcommit();view='set';slId=id;slItem=null;renderAll()}
-function openLib(){hcommit();view='lib';slId=null;slItem=null;if(!song())songId=(sorted()[0]||{}).id||null;renderAll()}
-function newSong(){const id=uid();lib.songs.push({id,semi:0,cols:2,fs:null,text:'{title: Nieuw nummer}\n{time: 4/4}\n\n[Couplet 1]\n\n\n[Refrein]\n\n'});q='';view='lib';slId=null;slItem=null;songId=id;markSong(id);renderAll();
+function openSong(id){hcommit();songId=id;slItem=null;if(view!=='lib'){view='lib';slId=null}msGo('song');renderAll()}
+function openItem(u){const sl=setl(),it=sl&&sl.items.find(i=>i.uid===u);if(!it)return;hcommit();songId=it.song;slItem=u;msGo('song');renderAll()}
+function openSet(id){hcommit();view='set';slId=id;slItem=null;msGo('list');renderAll()}
+function openLib(){hcommit();view='lib';slId=null;slItem=null;msGo('list');if(!song())songId=(sorted()[0]||{}).id||null;renderAll()}
+function newSong(){const id=uid();lib.songs.push({id,semi:0,cols:2,fs:null,text:'{title: Nieuw nummer}\n{time: 4/4}\n\n[Couplet 1]\n\n\n[Refrein]\n\n'});q='';view='lib';slId=null;slItem=null;songId=id;markSong(id);msGo('song');if(isPhone())setVt(false);renderAll();
  $('#meta').open=true;const ti=document.querySelector('[data-m="title"]');if(ti&&ti.focus){ti.focus();ti.select()}}
 function dupSong(id){const s=lib.songs.find(x=>x.id===id);if(!s)return;const nid=uid();lib.songs.push({...s,id:nid,cid:null,_file:null,text:s.text.replace(/\{\s*(title|t)\s*:\s*([^}]*)\}/i,(m,a,b)=>`{title: ${b.trim()} (kopie)}`)});markSong(nid);openSong(nid);toast('Kopie gemaakt')}
 function newSetlist(){const id=uid();lib.setlists.push({id,name:'Nieuwe setlist',date:'',cover:false,items:[]});markSet(id);openSet(id);const n=$('#slname');if(n&&n.focus){n.focus();n.select()}return id}
@@ -986,7 +1116,7 @@ function exportPdf(){const x=currentPdf();if(x)savePdf(x.blob,x.name)}
 function printPdf(){const x=currentPdf();if(x)openBlob(x.blob,x.name)}
 function transpose(d){const s=song();if(!s||(view==='set'&&!slItem))return;chg(()=>setSemi((curSemi()+d)%12))}
 const chg=f=>{const s=song();if(!s)return;f(s);if(curItem())markSet(slId);else markSong(s.id);renderRows();renderPrev()};
-function saveNow(){if(mode==='fs'){flush().then(()=>toast(saveState==='err'?'Opslaan mislukt':'Alles is opgeslagen in de map'))}else{schedule();toast('Alles is opgeslagen in deze browser')}}
+function saveNow(){if(mode==='cloud'){cloudPush().then(()=>toast(cState==='err'?cErr:'Alles staat online'));return}if(mode==='fs'){flush().then(()=>toast(saveState==='err'?'Opslaan mislukt':'Alles is opgeslagen in de map'))}else{schedule();toast('Alles is opgeslagen in deze browser')}}
 function backup(){download(new Blob([JSON.stringify({songs:lib.songs,setlists:lib.setlists,settings:{footer:prefs.footer}},null,1)],{type:'application/json'}),'Omega chordsheets backup '+new Date().toISOString().slice(0,10)+'.json')}
 function focusSearch(){if(view!=='lib')openLib();const i=$('#q');if(i&&i.focus){i.focus();i.select()}}
 function toggleSidebar(){prefs.mini=!document.body.classList.contains('mini');savePrefs();applyLayout()}
@@ -1018,7 +1148,7 @@ const L=$('#list');
 L.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.song)openSong(d.song);
  else if(b.id==='newsong')newSong();
- else if(b.id==='slov'){hcommit();slItem=null;renderAll()}
+ else if(b.id==='slov'){hcommit();slItem=null;msGo('song');if(isPhone())setVt(true);renderAll()}
  else if(d.item)openItem(d.item);
  else if(d.rm)removeItem(d.rm);
  else if(d.addsong){addToSet(slId,d.addsong);const a=$('#addq');a.value='';$('#addr').hidden=true;a.focus()}
@@ -1058,7 +1188,7 @@ document.addEventListener('dragend',()=>{document.body.classList.remove('dnd');c
 
 /* volgorde van de setlist slepen */
 let drg=null,noClick=false;
-L.addEventListener('pointerdown',e=>{const li=e.target.closest('li.it');if(!li||e.button!==0||e.target.closest('.x'))return;drg={li,y0:e.clientY,on:false,id:e.pointerId}});
+L.addEventListener('pointerdown',e=>{const li=e.target.closest('li.it');if(!li||e.button!==0||e.target.closest('.x')||(e.pointerType&&e.pointerType!=='mouse'&&!e.target.closest('.grip')))return;drg={li,y0:e.clientY,on:false,id:e.pointerId}});
 W.addEventListener('pointermove',e=>{if(!drg)return;
  if(!drg.on){if(Math.abs(e.clientY-drg.y0)<5)return;drg.on=true;drg.li.classList.add('dragging');document.body.classList.add('isdrag');try{drg.li.setPointerCapture(drg.id)}catch(_){}}
  e.preventDefault();const ul=drg.li.parentElement,y=e.clientY,prev=drg.li.previousElementSibling,next=drg.li.nextElementSibling;
@@ -1103,7 +1233,7 @@ $('#pdf').addEventListener('click',exportPdf);
 $('#print').addEventListener('click',printPdf);
 
 /* ===== titelbalk, instellingen, hulp ===== */
-$('#st').addEventListener('click',()=>{if(mode!=='fs'&&FSOK)showWelcome();else if(saveState==='err')showWelcome()});
+$('#st').addEventListener('click',()=>{if(mode==='cloud'){if(!cUser)cloudWelcome();else if(cState==='err')cloudFull()}else if(mode!=='fs'&&FSOK)showWelcome();else if(saveState==='err')showWelcome()});
 $('#setb').addEventListener('click',openSettings);
 $('#cloudb').addEventListener('click',e=>cloudMenu(e.currentTarget));
 $('#helpb').addEventListener('click',()=>openHelp());
@@ -1111,9 +1241,9 @@ function openSettings(){const d=$('#setdlg');
  d.innerHTML=`<div class="dh"><h3>Instellingen</h3><button class="ib" data-close aria-label="Sluiten">${ic('x')}</button></div>
  <div class="sg"><span class="sl">Thema</span><div class="seg" id="themeseg">${[['system','Zoals Windows'],['light','Licht'],['dark','Donker']].map(([v,l])=>`<button data-theme="${v}" class="${prefs.theme===v?'on':''}">${l}</button>`).join('')}</div></div>
  <div class="sg"><label class="sl" for="pfoot">Tekst rechtsonder op elke sheet</label><input type="text" id="pfoot"></div>
- <div class="sg"><span class="sl">Bibliotheek</span><p class="hint">${mode==='fs'?'Je nummers en setlists staan in de map “'+esc(rootDir.name)+'”. PDF\'s komen in de map PDF.':FSOK?'Nog niet gekoppeld aan een map.':'Deze browser kan geen map gebruiken. Alles staat in de browser zelf, dus maak regelmatig een back-up.'}</p>
+ <div class="sg"><span class="sl">Bibliotheek</span><p class="hint">${mode==='cloud'?'Op dit apparaat staat je bibliotheek online: dezelfde nummers en setlists als op je pc. Je pc zet wijzigingen van hier in je map zodra je de app daar opent.':mode==='fs'?'Je nummers en setlists staan in de map “'+esc(rootDir.name)+'”. PDF\'s komen in de map PDF.':FSOK?'Nog niet gekoppeld aan een map.':'Deze browser kan geen map gebruiken. Alles staat in de browser zelf, dus maak regelmatig een back-up.'}</p>
  <div class="drow">${FSOK?`<button class="btn" id="pchg">${ic('folder')}${mode==='fs'?'Andere map kiezen':'Map kiezen'}</button>`:''}<button class="btn" id="pexp">${ic('download')}Back-up maken</button><button class="btn" id="pimp">${ic('upload')}Importeren</button></div></div>
- <div class="sg"><span class="sl">Online delen met de band</span><p class="hint">${CLOUDOK?(cUser?'Ingelogd als <b>'+esc(cUser.email||'')+'</b>. '+esc(cloudText())+'. ':'Log in met Google om setlists te delen. ')+'Je map blijft de echte bibliotheek; de app zet een kopie online. Alleen setlists die je deelt zijn te openen, met de link (viewer op de telefoon). Bandleden kunnen niets aanpassen.':'Dit werkt alleen in de web-app: blawgus.github.io/omega-chordsheets.'}</p>
+ <div class="sg"><span class="sl">Online delen met de band</span><p class="hint">${mode==='cloud'?(cUser?'Ingelogd als <b>'+esc(cUser.email||'')+'</b>. '+esc(cloudText())+'.':'Log in met Google om je bibliotheek te openen.'):CLOUDOK?(cUser?'Ingelogd als <b>'+esc(cUser.email||'')+'</b>. '+esc(cloudText())+'. ':'Log in met Google om setlists te delen. ')+'Je map blijft de echte bibliotheek; de app zet een kopie online. Alleen setlists die je deelt zijn te openen, met de link (viewer op de telefoon). Bandleden kunnen niets aanpassen.':'Dit werkt alleen in de web-app: blawgus.github.io/omega-chordsheets.'}</p>
  ${CLOUDOK?`<div class="drow">${cUser?`<button class="btn" id="csync">${ic('refresh')}Nu alles bijwerken</button><button class="btn" id="cout">${ic('logout')}Uitloggen</button>`:`<button class="btn pri" id="cin">${ic('cloud')}Inloggen met Google</button>`}</div>`:''}</div>`;
  $('#pfoot').value=prefs.footer||'';d.showModal()}
 $('#setdlg').addEventListener('click',e=>{const d=$('#setdlg'),b=e.target.closest('button');if(e.target===d){d.close();return}if(!b)return;
@@ -1168,12 +1298,12 @@ async function importFiles(files){let added=0,last=null;
   if(/\.json$/i.test(f.name)){let d;try{d=JSON.parse(txt)}catch(_){continue}
    if(!d||!Array.isArray(d.songs))continue;
    const c=await ask('Back-up importeren','"'+f.name+'" bevat '+plural(d.songs.length,'nummer','nummers')+' en '+plural((d.setlists||[]).length,'setlist','setlists')+'.',['Toevoegen aan mijn bibliotheek','Mijn bibliotheek vervangen','Annuleren']);
-   if(c===1){for(const s of lib.songs)del('songs',s._file);for(const sl of lib.setlists)del('setlists',sl._file);lib.songs=d.songs.map(s=>({...s,_file:null}));lib.setlists=(d.setlists||[]).map(x=>({...x,_file:null}));lib.songs.forEach(s=>qSongs.add(s.id));lib.setlists.forEach(x=>qSets.add(x.id));added+=d.songs.length}
+   if(c===1){for(const s of lib.songs){del('songs',s._file);cloudDel('songs',s.cid)}for(const sl of lib.setlists){del('setlists',sl._file);cloudDel('setlists',sl.cid)}lib.songs=d.songs.map(s=>({...s,_file:null}));lib.setlists=(d.setlists||[]).map(x=>({...x,_file:null}));lib.songs.forEach(s=>qSongs.add(s.id));lib.setlists.forEach(x=>qSets.add(x.id));added+=d.songs.length}
    else if(c===0){const ids=new Set(lib.songs.map(s=>s.id));for(const s of d.songs){if(!ids.has(s.id)){lib.songs.push({...s,_file:null});qSongs.add(s.id);added++}}for(const sl of d.setlists||[])if(!lib.setlists.some(x=>x.id===sl.id)){lib.setlists.push({...sl,_file:null});qSets.add(sl.id)}}
   }else if(/\.(cho|chopro|crd|txt|pro)$/i.test(f.name)){const m=txt.match(HDR);let body=m?txt.slice(m[0].length):txt;const nid=uid();qSongs.add(nid);
    lib.songs.push({id:nid,semi:0,cols:2,fs:null,text:/\{\s*(title|t)\s*:/i.test(body)?body:'{title: '+f.name.replace(/\.[^.]+$/,'')+'}\n'+body});added++;last=nid}
  }
- if(added){if(cUser)cloudFull();hcommit();view='lib';slId=null;slItem=null;songId=last||(lib.songs[lib.songs.length-1]||{}).id;schedule();renderAll();toast(plural(added,'nummer','nummers')+' geïmporteerd')}
+ if(added){if(mode==='cloud'){lib.songs.forEach(s=>{if(!s.cid)cloudMark('s',s.id)});lib.setlists.forEach(x=>{if(!x.cid)cloudMark('l',x.id)})}else if(cUser)cloudFull();hcommit();view='lib';slId=null;slItem=null;songId=last||(lib.songs[lib.songs.length-1]||{}).id;schedule();renderAll();toast(plural(added,'nummer','nummers')+' geïmporteerd')}
 }
 $('#impf').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';await importFiles(files)});
 W.addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
@@ -1181,7 +1311,9 @@ W.addEventListener('drop',e=>{if(e.dataTransfer&&e.dataTransfer.files&&e.dataTra
 
 /* ===== welkom, installeren, app-snelkoppelingen ===== */
 $('#wgo').addEventListener('click',welcomeGo);$('#wother').addEventListener('click',pickOther);$('#wskip').addEventListener('click',()=>{$('#welcome').hidden=true;doAction()});
-$('#vt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.body.classList.toggle('show-prev',b.dataset.vt==='prev');document.querySelectorAll('#vt button').forEach(x=>x.classList.toggle('on',x===b))});
+$('#vt').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setVt(b.dataset.vt==='prev')});
+$('#back').addEventListener('click',msBack);
+W.addEventListener('popstate',e=>{if(!isPhone())return;hcommit();ms=(e.state&&e.state.ms)||'nav';document.body.dataset.ms=ms});
 let instEvt=null;
 W.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;$('#install').hidden=false});
 $('#install').addEventListener('click',async()=>{if(!instEvt)return;instEvt.prompt();try{await instEvt.userChoice}catch(_){}instEvt=null;$('#install').hidden=true});
@@ -1193,8 +1325,10 @@ try{if(W.launchQueue)W.launchQueue.setConsumer(p=>{try{const a=new URL(p.targetU
 try{if(W.navigator&&'serviceWorker' in W.navigator&&/^https?:$/.test(W.location.protocol))W.navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(_){}
 try{const mq=W.matchMedia&&W.matchMedia('(prefers-color-scheme: dark)');if(mq&&mq.addEventListener)mq.addEventListener('change',applyTheme)}catch(_){}
 
-applyTheme();applyLayout();boot();cloudUI();
-if(CLOUDOK)setTimeout(()=>fbLoad().catch(()=>{}),prefs.cloud?0:2500);
+applyTheme();applyLayout();
+document.body.dataset.ms=ms;if(isPhone()){$('#meta').open=false;try{history.replaceState({ms:'nav'},'');history.pushState({ms:'list'},'')}catch(_){}}
+boot();cloudUI();
+if(CLOUDOK)setTimeout(()=>fbLoad().catch(()=>{}),prefs.cloud||CLOUDLIB?0:2500);
 }
 </script>
 </body>

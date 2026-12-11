@@ -108,6 +108,14 @@ main{max-width:760px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)
 .gap{height:.55em}
 .nochords .w i,.nochords .cl{display:none}
 .cp{margin-top:2.2em;font-size:12px;color:var(--faint)}
+.nt{margin:1.5em 0 0;padding:.55em .85em .65em;border-left:3px solid var(--y);background:var(--panel);border-radius:0 10px 10px 0;font-size:.8em;line-height:1.4}
+.nt+.nt{margin-top:.7em}
+.nt h3{margin:0 0 .3em;font-size:.82em;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.nt p{margin:.12em 0}
+.nt .ntk{color:var(--faint);font-size:.9em;margin-top:.4em}
+.songs li.mo{display:flex;align-items:center;gap:12px;min-height:46px;padding:4px 8px 4px 10px;color:var(--mute);border-top:1px solid var(--line)}
+.songs li.mo:first-child{border-top:0}
+.songs li.mo b{font-weight:500;font-style:italic}
 .pn{position:sticky;bottom:0;z-index:9;margin-top:8px;display:flex;align-items:center;gap:6px;padding:8px max(10px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:var(--panel);border-top:1px solid var(--line)}
 .pn a,.pn span.off{flex:1;display:flex;align-items:center;gap:4px;min-height:46px;padding:0 6px;border-radius:10px;overflow:hidden;font-size:14px}
 .pn a:active{background:var(--panel2)}
@@ -446,7 +454,7 @@ const safe=s=>s.replace(/[\\/:*?"<>|]+/g,'').trim()||'chordsheet';
 
 /* ===== viewer: alleen lezen. Toonsoort en tekstgrootte gelden alleen op dit apparaat. ===== */
 const VK='omega-viewer';
-const st={theme:'system',zoom:1,chords:true,recent:[],tr:{},guitar:false,capo:{}};
+const st={theme:'system',zoom:1,chords:true,notes:true,recent:[],tr:{},guitar:false,capo:{}};
 try{Object.assign(st,JSON.parse(localStorage.getItem(VK)||'{}'))}catch(e){}
 const saveSt=()=>{try{localStorage.setItem(VK,JSON.stringify(st))}catch(e){}};
 const cacheGet=id=>{try{return JSON.parse(localStorage.getItem(VK+':'+id)||'null')}catch(e){return null}};
@@ -463,6 +471,7 @@ const ICONS={
  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
  music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
  guitar:'<path d="m20 4-6.5 6.5"/><path d="m18 2 4 4"/><circle cx="8.5" cy="15.5" r="5.5"/><circle cx="8.5" cy="15.5" r="1.5"/>',
+ note:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
  wifi:'<path d="M2 8.8a15 15 0 0 1 20 0M5 12.9a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0M12 20h.01"/>'
 };
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||''}</svg>`;
@@ -482,8 +491,11 @@ async function fetchSet(id){
   if(ids.length){const b=await fetch(FSB+':batchGet?key='+FB.apiKey,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({documents:ids.map(c=>DOCN+'/songs/'+c)})});
    if(!b.ok)throw new Error(b.status);for(const x of await b.json())if(x.found)songs.set(x.found.name.split('/').pop(),df(x.found.fields))}
   if(loadingId!==id)return;
-  data={id,name:sl.name||'Setlist',date:sl.date||'',cover:!!sl.cover,footer:sl.footer??'Omega Kerk',
-   items:items.filter(i=>songs.has(i.song)).map(i=>({cid:i.song,semi:i.semi||0,song:{...songs.get(i.song),id:i.song}}))};
+  /* nummers met hun notities; momenten (gebed, preek) hangen aan het nummer ervoor (after) of staan vooraan (lead) */
+  const out=[],lead=[];let last=null;
+  for(const i of items){if(i.kind==='m'){const m={title:i.title||'Moment',key:i.key||'',play:i.play==='stil'?'stil':'pad',note:i.note||''};(last?last.after:lead).push(m);continue}
+   if(!songs.has(i.song))continue;last={cid:i.song,semi:i.semi||0,note:i.note||'',after:[],song:{...songs.get(i.song),id:i.song}};out.push(last)}
+  data={id,name:sl.name||'Setlist',date:sl.date||'',cover:!!sl.cover,footer:sl.footer??'Omega Kerk',lead,items:out};
   stale=false;err='';cacheSet(id,data);
   st.recent=[{id,name:data.name,date:data.date},...st.recent.filter(x=>x.id!==id)].slice(0,15);saveSt();
  }catch(e){if(loadingId!==id)return;if(data&&data.id===id)stale=true;else err='offline'}
@@ -503,7 +515,15 @@ const capoOf=it=>st.guitar?(st.capo[tkey(it)]??bestCapo(soundKey(it))):0;
 const shapeSemi=it=>eff(it)-capoOf(it);
 function setCapo(it,v){v=Math.max(0,Math.min(9,v));if(v===bestCapo(soundKey(it)))delete st.capo[tkey(it)];else st.capo[tkey(it)]=v;saveSt()}
 /* een kopie van het nummer met x_capo, zodat de PDF "Capo 3 (G-vorm)" en de klinkende toonsoort toont */
-const pdfItem=it=>{const c=capoOf(it);return{song:c?{...it.song,text:'{x_capo: '+c+'}\n'+it.song.text}:it.song,semi:shapeSemi(it)}};
+const pdfItem=it=>{const c=capoOf(it);return{song:c?{...it.song,text:'{x_capo: '+c+'}\n'+it.song.text}:it.song,semi:shapeSemi(it),extra:noteBlocks(it)}};
+/* notities als blokken (dezelfde vorm als in de PDF van de editor) */
+function noteBlocks(it){if(!st.notes||!it)return[];const b=[],i=data.items.indexOf(it);
+ if(i===0)for(const m of data.lead||[])b.push({head:'VOORAF: '+momentHead(m),text:m.note});
+ if(it.note&&it.note.trim())b.push({head:'NOTITIES',text:it.note});
+ for(const m of it.after||[])b.push({head:'DAARNA: '+momentHead(m),text:m.note});return b}
+const hasNotes=()=>!!data&&((data.lead||[]).length>0||data.items.some(it=>(it.note&&it.note.trim())||(it.after||[]).length));
+function noteHTML(blk){return`<div class="nt"><h3>${esc(blk.head)}</h3>${String(blk.text||'').replace(/\r/g,'').split('\n').map(l=>{l=l.trim();if(!l)return'';const m=l.match(/^([^:.?!]{1,60}):(?:\s+(.*))?$/);return`<p>${m?`<b>${esc(m[1])}:</b> ${esc(m[2]||'')}`:esc(l)}</p>`}).join('')}</div>`}
+const moRow=m=>`<li class="mo"><span class="num">·</span><span class="t"><b>${esc(m.title)}</b><small>${m.play==='stil'?'niet spelen':'pad'}${m.key?' · '+esc(m.key):''}</small></span></li>`;
 const titleOfDoc=s=>(parse(s.text).meta.title||s.title||'Zonder titel').trim();
 
 /* ===== iPhone: een app op het beginscherm heeft eigen opslag, los van Safari =====
@@ -559,8 +579,8 @@ function listHTML(){
  return`<main><div class="hero"><h1>${esc(data.name)}</h1><p>${esc([dateLong(data.date),plural(data.items.length,'nummer','nummers')].filter(Boolean).join(' · '))}</p>
  ${stale?`<p class="warn">Geen internet: je ziet de versie van de vorige keer.</p>`:''}
  ${data.items.length?`<button class="btn pri" id="pdfall">${ic('download')}PDF van de setlist</button>`:''}<button class="btn gtr${st.guitar?' on':''}" id="gtr" aria-pressed="${st.guitar}">${ic('guitar')}Gitaar${st.guitar?': capo aan':''}</button></div>
- <ul class="songs">${data.items.map((it,i)=>{const s=it.song,m=parse(s.text).meta,k=keyOf(m,eff(it)),c=capoOf(it),sk=c?keyOf(m,shapeSemi(it)):null;
-  return`<li><a href="#${esc(data.id)}/${i+1}"><span class="num">${i+1}</span><span class="t"><b>${esc(titleOfDoc(s))}</b><small>${esc(m.subtitle||'')}</small></span>${k?`<span class="kb${pers(it)?' tr':''}"${pers(it)?' title="Jouw toonsoort"':''}>${esc(st.guitar&&sk?sk.name:k.name)}${st.guitar?`<small>${c?'capo '+c:'geen capo'}</small>`:''}</span>`:''}${ic('chev')}</a></li>`}).join('')||'<li class="hint">Deze setlist is nog leeg.</li>'}</ul>
+ <ul class="songs">${st.notes?(data.lead||[]).map(moRow).join(''):''}${data.items.map((it,i)=>{const s=it.song,m=parse(s.text).meta,k=keyOf(m,eff(it)),c=capoOf(it),sk=c?keyOf(m,shapeSemi(it)):null;
+  return`<li><a href="#${esc(data.id)}/${i+1}"><span class="num">${i+1}</span><span class="t"><b>${esc(titleOfDoc(s))}</b><small>${esc(m.subtitle||'')}</small></span>${k?`<span class="kb${pers(it)?' tr':''}"${pers(it)?' title="Jouw toonsoort"':''}>${esc(st.guitar&&sk?sk.name:k.name)}${st.guitar?`<small>${c?'capo '+c:'geen capo'}</small>`:''}</span>`:''}${ic('chev')}</a></li>`+(st.notes?(it.after||[]).map(moRow).join(''):'')}).join('')||'<li class="hint">Deze setlist is nog leeg.</li>'}</ul>
  <p class="hint">Tik op een nummer om het te openen. Met <b>−</b> en <b>+</b> zet je een nummer in een andere toonsoort. Dat geldt alleen voor jou.${st.guitar?' <b>Gitaar:</b> je ziet de grepen die je speelt met de capo die erbij staat.':' Speel je gitaar? Zet <b>Gitaar</b> aan voor een capo per nummer.'}</p></main>`;
 }
 function lineHTML(L,n,flat){
@@ -586,6 +606,8 @@ function songHTML(){
   <p class="mt">${[snd?'Toonsoort <b>'+esc(snd.name)+'</b>':'',cp?'<span class="cbadge">Capo '+cp+(k?' · '+esc(k.name)+'-vorm':'')+'</span>':'',P.meta.tempo?'BPM '+esc(P.meta.tempo):'',P.meta.time?'Maat '+esc(P.meta.time):''].filter(Boolean).join(' · ')}</p>`;
  for(const sec of P.secs){b+='<section>'+(sec.name?`<h2>${esc(sec.name)}</h2>`:'');for(const L of sec.lines)b+=lineHTML(L,n,flat);b+='</section>'}
  const copy=[P.meta.copyright,P.meta.ccli?'CCLI '+P.meta.ccli:''].filter(Boolean).join(' · ');
+ const nb=noteBlocks(it);
+ if(nb.length){b+=nb.map(noteHTML).join('');if(eff(it)!==it.semi||cp)b+='<p class="nt ntk" style="border:0;background:none;padding:0">Akkoorden in de notities staan in de toonsoort van de band.</p>'}
  b+=(copy?`<p class="cp">${esc(copy)}</p>`:'')+'</article>';
  const pv=data.items[cur-1],nx=data.items[cur+1];
  const nav=`<nav class="pn">${pv?`<a href="#${esc(data.id)}/${cur}">${ic('back')}<span>${esc(titleOfDoc(pv.song))}</span></a>`:'<span class="off"></span>'}<span class="pos">${cur+1} / ${data.items.length}</span>${nx?`<a class="nx" href="#${esc(data.id)}/${cur+2}"><span>${esc(titleOfDoc(nx.song))}</span>${ic('chev')}</a>`:'<span class="off"></span>'}</nav>`;
@@ -613,6 +635,7 @@ function openMenu(){const m=$('#menu'),{id}=hashParts(),it=data&&cur>=0?data.ite
  if(it)items.push({icon:'download',label:'PDF van dit nummer',fn:()=>pdfSong(it)});
  if(data&&id&&data.items.length)items.push({icon:'download',label:'PDF van de hele setlist',fn:pdfSet});
  if(items.length)items.push('-');
+ if(hasNotes())items.push({icon:'note',label:st.notes?'Notities verbergen':'Notities tonen',fn:()=>{st.notes=!st.notes;saveSt();render();toast(st.notes?'Notities en momenten zichtbaar':'Notities en momenten verborgen')}});
  items.push({icon:'guitar',label:st.guitar?'Gitaarmodus uitzetten':'Gitaarmodus (capo) aanzetten',fn:toggleGuitar});
  items.push({icon:'sun',label:'Thema: '+{system:'automatisch',light:'licht',dark:'donker'}[st.theme],fn:()=>{st.theme={system:'light',light:'dark',dark:'system'}[st.theme];saveSt();applyTheme();toast('Thema: '+{system:'automatisch (zoals je telefoon)',light:'licht',dark:'donker'}[st.theme])}});
  if(id)items.push({icon:'list',label:'Alle setlists',fn:()=>{W.location.hash=''}});
@@ -624,7 +647,8 @@ document.addEventListener('pointerdown',e=>{if(!$('#menu').hidden&&!e.target.clo
 /* ===== pdf ===== */
 function pdfSong(it){const k=keyOf(parse(it.song.text).meta,eff(it)),c=capoOf(it);download(makePdf([pdfItem(it)]),safe(titleOfDoc(it.song)+(k?' ('+k.name+(c?', capo '+c:'')+')':''))+'.pdf');toast('PDF wordt gedownload')}
 function toggleGuitar(){st.guitar=!st.guitar;saveSt();render();toast(st.guitar?'Gitaarmodus aan: capo en grepen per nummer':'Gitaarmodus uit')}
-function pdfSet(){download(makePdf(data.items.map(pdfItem),data.cover?{name:data.name,date:data.date}:null),safe((data.date?data.date+' ':'')+data.name)+'.pdf');toast('PDF wordt gedownload')}
+function pdfSet(){const rows=[];if(st.notes)for(const m of data.lead||[])rows.push({moment:m});for(const it of data.items){rows.push(pdfItem(it));if(st.notes)for(const m of it.after||[])rows.push({moment:m})}
+ download(makePdf(rows,data.cover?{name:data.name,date:data.date}:null),safe((data.date?data.date+' ':'')+data.name)+'.pdf');toast('PDF wordt gedownload')}
 
 /* ===== knoppen ===== */
 $('#app').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const it=data&&cur>=0?data.items[cur]:null;

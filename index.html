@@ -14,8 +14,8 @@
 :root[data-theme=dark]{color-scheme:dark;--bg:#080808;--panel:#161616;--panel2:#111;--hover:#242424;--ink:#ededed;--mute:#a3a3a3;--faint:#6e6e6e;--line:#292929;--sel:rgba(250,181,45,.16);--danger:#ff8a75;--input:#0e0e0e;--tb:#080808;--sh:0 12px 36px rgba(0,0,0,.65);--paper:0 1px 3px rgba(0,0,0,.5),0 8px 24px rgba(0,0,0,.45)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow:hidden}
+html,body{height:100%;overscroll-behavior:none}
+body{margin:0;overscroll-behavior:none;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow:hidden}
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--y);outline-offset:1px}
@@ -99,6 +99,7 @@ body.mini .sbf{justify-content:center}
 .searchbox{position:relative;margin:4px 12px 8px}
 .searchbox .i{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--faint);width:16px;height:16px;pointer-events:none}
 .searchbox input{width:100%;padding-left:32px;background:var(--panel2)}
+.list,.pages,.sets,textarea{overscroll-behavior:contain}
 .list{list-style:none;margin:0;padding:2px 6px 8px;overflow-y:auto;flex:1 1 auto;min-height:0}
 .row{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:4px 8px 4px 10px;border:0;background:none;border-radius:8px;text-align:left}
 .row:hover{background:var(--hover)}
@@ -129,6 +130,18 @@ body.isdrag,body.isdrag *{cursor:grabbing!important}
 .slname:hover{border-color:var(--line)!important}.slname:focus{border-color:var(--y)!important;background:var(--input)!important}
 .chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);cursor:pointer;white-space:nowrap}
 .chk input{accent-color:var(--y);width:16px;height:16px;margin:0}
+li.it.mom .t b{font-weight:500;font-style:italic;color:var(--mute)}
+li.it.mom .num .i{width:14px;height:14px}
+.nbox{padding:0 16px 12px}
+.nbox textarea,.ntxt{display:block;width:100%;min-height:96px;resize:vertical;white-space:pre-wrap;font:13.5px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--input);color:var(--ink)}
+.nbox textarea:focus,.ntxt:focus{border-color:var(--y)}
+.ntxt{height:42vh;font:13px/1.5 "Cascadia Mono",Consolas,monospace}
+#mform{display:none;flex-direction:column;flex:1;min-height:0}
+#editor.mom>:not(#mform){display:none!important}
+#editor.mom>#mform{display:flex}
+#mform .mgrid{padding-top:12px}
+#mform .nbox{flex:1;display:flex;min-height:0}
+#mform .nbox textarea{flex:1;min-height:0;resize:none}
 .add{border-top:1px solid var(--line);padding:8px 0 0;position:relative}
 .add .lf{border:0;padding-top:0}
 .results{position:absolute;bottom:100%;left:12px;right:12px;margin:0 0 4px;list-style:none;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh);max-height:280px;overflow:auto;z-index:5}
@@ -256,7 +269,7 @@ dialog p{margin:6px 0}
  .sb{padding:10px 8px}
  .nav,.set{min-height:52px}
  .row{min-height:56px}
- input[type=text],input[type=search],input[type=date],select,textarea,.mgrid input,.mgrid select{font-size:16px}
+ input[type=text],input[type=search],input[type=date],select,textarea,.mgrid input,.mgrid select,.nbox textarea,.ntxt{font-size:16px}
  textarea{padding:12px 12px}
  .eh{padding:8px 4px 8px 12px}
  .tools{padding:6px 8px}
@@ -401,7 +414,7 @@ function guessKey(text){
 /* ===== layout (mm) ===== */
 const cv=document.createElement('canvas').getContext('2d'),PT=0.3528;
 function tw(str,pt,b,i){cv.font=(i?'italic ':'')+(b?'bold ':'')+'100px Helvetica, Arial, sans-serif';return cv.measureText(str).width/100*pt*PT}
-const clean=s=>String(s).replace(/[\u2018\u2019\u201B]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/\u2026/g,'...').replace(/[\u2013\u2014]/g,'-').replace(/[^\x20-\x7E\xA0-\xFF]/g,'');
+const clean=s=>String(s).replace(/\u2192/g,'->').replace(/[\u2018\u2019\u201B]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/\u2026/g,'...').replace(/[\u2013\u2014]/g,'-').replace(/[^\x20-\x7E\xA0-\xFF]/g,'');
 const PW=210,PH=297,MX=14,TOP=44,BOT=284,GUT=8;
 function rowsFor(L,w,fs,n,flat){
  const ch=fs*PT*1.15,ly=fs*PT*1.32,gap=fs*PT*0.55;
@@ -436,7 +449,20 @@ function rowsFor(L,w,fs,n,flat){
  return rows.map(o=>{const any=hasCh&&o.some(p=>p.k==='c');
   return{h:(any?ch:0)+ly,ops:o.filter(p=>p.str.trim()).map(p=>p.k==='c'?{x:p.x,dy:ch*0.95,s:fs,b:1,str:p.str}:{x:p.x,dy:(any?ch:0)+ly*0.78,s:fs,str:p.str})}});
 }
-function layout(song,semi,fs){
+/* notities (per setlist): kop + tekst, regels met "Label: tekst" krijgen een vet label */
+function noteRows(b,w,fs){
+ const s=fs*0.92,lh=s*PT*1.32,sp=tw(' ',s,0),rows=[{h:(s+0.6)*PT*1.5,ops:[{x:0,dy:(s+0.6)*PT*1.05,s:s+0.6,b:1,str:clean(b.head||'')}]}];
+ for(const raw of String(b.text||'').replace(/\r/g,'').split('\n')){
+  const line=raw.trim();if(!line){rows.push({h:lh*0.45,ops:[]});continue}
+  const m=line.match(/^([^:.?!]{1,60}):(?:\s+(.*))?$/),words=[];
+  const add=(t,bold)=>t.split(/\s+/).filter(Boolean).forEach(x=>words.push({t:x,b:bold}));
+  if(m){add(m[1]+':',1);add(m[2]||'',0)}else add(line,0);
+  let ops=[],x=0;const flush=()=>{rows.push({h:lh,ops});ops=[];x=0};
+  for(const wd of words){const ww=tw(wd.t,s,wd.b);if(x>0&&x+ww>w)flush();const last=ops[ops.length-1];
+   if(last&&last.b===wd.b&&x>0)last.str+=' '+wd.t;else ops.push({x,dy:lh*0.78,s,b:wd.b,str:wd.t});x+=ww+sp*(wd.b?1.6:1)}
+  if(ops.length)flush()}
+ return rows}
+function layout(song,semi,fs,extra){
  const P=parse(song.text),ki=keyOf(P.meta,semi),flat=ki?ki.flat:false;
  const cols=song.cols===1?1:2,cw=cols===1?PW-2*MX:(PW-2*MX-GUT)/2,pages=[];let page,col,y;
  const newPage=()=>{page={ops:[]};pages.push(page);header(page,P,ki,semi);col=0;y=TOP};
@@ -454,6 +480,13 @@ function layout(song,semi,fs){
   all.forEach((r,i)=>{const need=r.h+(i===0&&head&&rows[0]?rows[0].h:0);
    if(y+need>BOT&&y>TOP)nextCol();
    const x0=MX+col*(cw+GUT);for(const o of r.ops)page.ops.push({...o,x:x0+o.x,y:y+o.dy});y+=r.h});
+ }
+ for(const b of extra||[]){
+  const rows=noteRows(b,cw,fs),total=rows.reduce((a,r)=>a+r.h,0);
+  if(y>TOP&&y+before+total>BOT&&total<=BOT-TOP)nextCol();
+  if(y>TOP)y+=before;
+  rows.forEach(r=>{if(y+r.h>BOT&&y>TOP)nextCol();const x0=MX+col*(cw+GUT);
+   page.ops.push({k:'rect',x:x0-2.8,y,w:0.9,h:r.h,c:'#FAB52D'});for(const o of r.ops)page.ops.push({...o,x:x0+o.x,y:y+o.dy});y+=r.h});
  }
  for(const p of pages)footer(p,P);
  return{pages,key:ki};
@@ -476,9 +509,9 @@ function footer(page,P){
  if(f)page.ops.push({x:MX,y:291,s:7,c:'#666666',str:f});
  const ft=prefs.footer||'';if(ft)page.ops.push({x:PW-MX,y:291,s:7,c:'#666666',a:'end',str:ft});
 }
-function fit(song,semi){
- if(song.fs){const L=layout(song,semi,song.fs);L.fs=song.fs;return L}
- let best=null;for(const f of[11,10.5,10,9.5,9,8.5]){const L=layout(song,semi,f);L.fs=f;if(L.pages.length===1)return L;if(f===10)best=L}
+function fit(song,semi,extra){
+ if(song.fs){const L=layout(song,semi,song.fs,extra);L.fs=song.fs;return L}
+ let best=null;for(const f of[11,10.5,10,9.5,9,8.5]){const L=layout(song,semi,f,extra);L.fs=f;if(L.pages.length===1)return L;if(f===10)best=L}
  return best;
 }
 const MONTHS=['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
@@ -489,8 +522,12 @@ function coverPages(sl,items){
  const np=()=>{page={ops:[]};pages.push(page);header(page,P,null,0);y=TOP+2;const g='#888888';
   page.ops.push({x:MX,y,s:8,b:1,c:g,str:'#'},{x:MX+10,y,s:8,b:1,c:g,str:'NUMMER'},{x:MX+126,y,s:8,b:1,c:g,str:'TOONSOORT'},{x:MX+152,y,s:8,b:1,c:g,str:'BPM'},{x:MX+167,y,s:8,b:1,c:g,str:'MAAT'});
   y+=2.4;page.ops.push({k:'rect',x:MX,y,w:CW,h:0.4,c:'#141414'})};
- np();
- items.forEach((it,i)=>{const m=metaOf(it.song),cp=+m.x_capo||0,k=keyOf(m,it.semi+cp),rh=m.subtitle||cp?13:10;
+ np();let num=0;
+ items.forEach(it=>{
+  if(it.moment){const mo=it.moment,rh=9;if(y+rh>BOT-2)np();const ty=y+6,o=page.ops;
+   o.push({x:MX+10,y:ty,s:11,i:1,c:'#666666',str:clean(mo.title||'Moment')+(mo.play==='stil'?'  -  niet spelen':'  -  pad')},{x:MX+126,y:ty,s:11,c:'#666666',str:mo.key||'-'});
+   y+=rh;o.push({k:'rect',x:MX,y,w:CW,h:0.2,c:'#d6d6d6'});return}
+  const i=num++;const m=metaOf(it.song),cp=+m.x_capo||0,k=keyOf(m,it.semi+cp),rh=m.subtitle||cp?13:10;
   if(y+rh>BOT-2)np();
   let t=clean(titleOf(it.song));while(t.length>3&&tw(t,13,1)>112)t=t.slice(0,-2).trim()+'…';
   const ty=y+7,o=page.ops;
@@ -503,8 +540,17 @@ function coverPages(sl,items){
  for(const p of pages)footer(p,{meta:{}});
  return pages;
 }
-function setItems(sl){return sl.items.map(it=>{const s=lib.songs.find(x=>x.id===it.song);return s?{song:s,semi:it.semi??s.semi??0}:null}).filter(Boolean)}
-function setlistPages(sl){const items=setItems(sl);if(!items.length)return[];const pages=sl.cover?coverPages(sl,items):[];for(const it of items)pages.push(...fit(it.song,it.semi).pages);return pages}
+/* een setlist als rijen: nummers (met hun notities) en momenten (gebed, preek). Een moment komt als blok onder het nummer ervoor. */
+const momentHead=m=>String(m.title||'Moment').toUpperCase()+(m.key?' · '+m.key:'')+(m.play==='stil'?' · NIET SPELEN':' · PAD');
+function setRows(sl){const out=[],lead=[];let last=null;
+ for(const it of sl.items){
+  if(it.kind==='m'){const blk={head:(last?'DAARNA: ':'VOORAF: ')+momentHead(it),text:it.note||''};if(last)last.extra.push(blk);else lead.push(blk);out.push({moment:it,uid:it.uid});continue}
+  const s=lib.songs.find(x=>x.id===it.song);if(!s)continue;
+  const row={song:s,semi:it.semi??s.semi??0,uid:it.uid,extra:[...lead.splice(0)]};if(it.note&&it.note.trim())row.extra.push({head:'NOTITIES',text:it.note});
+  out.push(row);last=row}
+ return out}
+const setItems=setRows;
+function setlistPages(sl){const items=setRows(sl),songs=items.filter(x=>x.song);if(!songs.length)return[];const pages=sl.cover?coverPages(sl,items):[];for(const it of songs)pages.push(...fit(it.song,it.semi,it.extra).pages);return pages}
 
 /* ===== svg preview ===== */
 function svgPage(p){
@@ -529,7 +575,7 @@ function logoPath(){if(logoOps)return logoOps;
 const hex=c=>{const v=parseInt((c||'#111111').slice(1),16);return[(v>>16&255)/255,(v>>8&255)/255,(v&255)/255].map(x=>x.toFixed(3)).join(' ')};
 const pstr=s=>clean(s).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
 function makePdf(list,cover){
- const pages=cover?coverPages(cover,list):[];for(const it of list){const L=fit(it.song,it.semi);pages.push(...L.pages)}
+ const pages=cover?coverPages(cover,list):[];for(const it of list){if(!it.song)continue;const L=fit(it.song,it.semi,it.extra);pages.push(...L.pages)}
  const objs=[];const add=s=>{objs.push(s);return objs.length};
  add('<< /Type /Catalog /Pages 2 0 R >>');add('PAGES');
  const F=[add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),
@@ -668,7 +714,11 @@ const stab=v=>Array.isArray(v)?'['+v.map(stab).join(',')+']':v&&typeof v==='obje
 function ensureCid(o,kind){if(!o.cid){o.cid=rid();(kind==='s'?qSongs:qSets).add(o.id);schedule()}return o.cid}
 function songDoc(s){const m=metaOf(s);return{id:s.id,title:titleOf(s),artist:(m.subtitle||'').trim(),key:(m.key||'').trim(),text:s.text,semi:s.semi||0,cols:s.cols===1?1:2,fs:s.fs||null}}
 function setDoc(sl){return{id:sl.id,name:sl.name||'',date:sl.date||'',cover:!!sl.cover,shared:!!sl.shared,footer:prefs.footer||'',
- items:sl.items.map(it=>{const s=lib.songs.find(x=>x.id===it.song);return s&&s.cid?{uid:it.uid||'',song:s.cid,semi:it.semi??s.semi??0}:null}).filter(Boolean)}}
+ items:sl.items.map(it=>{if(it.kind==='m')return{uid:it.uid||'',kind:'m',title:it.title||'',key:it.key||'',play:it.play==='stil'?'stil':'pad',note:it.note||''};
+  const s=lib.songs.find(x=>x.id===it.song);if(!s||!s.cid)return null;const o={uid:it.uid||'',song:s.cid,semi:it.semi??s.semi??0};if(it.note)o.note=it.note;return o}).filter(Boolean)}}
+/* setlist-item uit Firestore: songOf zet een cloud-id om naar de lokale id */
+function itemIn(i,songOf){if(i.kind==='m')return{uid:i.uid||uid(),kind:'m',title:i.title||'',key:i.key||'',play:i.play==='stil'?'stil':'pad',note:i.note||''};
+ const id=songOf(i.song);if(!id)return null;const o={uid:i.uid||uid(),song:id,semi:i.semi??0};if(i.note)o.note=i.note;return o}
 const upd=(col,cid,d)=>({update:{name:DOCN+'/'+col+'/'+cid,fields:ff({...d,updated:new Date().toISOString()})}});
 async function commit(writes,tok){for(let i=0;i<writes.length;i+=400){const r=await fetch(FSB+':commit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({writes:writes.slice(i,i+400)})});if(!r.ok)throw{status:r.status}}}
 async function listAll(col,tok){const out=new Map();let pt='';
@@ -727,7 +777,7 @@ function cloudFull(){return cq(async()=>{
   const newer=(r,o)=>Date.parse(r.updated||0)>(o._mt||0)+10000;
   const pullSong=(o,r)=>{o.text=r.text||'';o.semi=r.semi||0;o.cols=r.cols===1?1:2;o.fs=r.fs||null;delete H[o.id];qSongs.add(o.id)};
   const pullSet=(o,r)=>{o.name=r.name||'';o.date=r.date||'';o.cover=!!r.cover;o.shared=!!r.shared;
-   o.items=arr(r.items).map(i=>{const s=lib.songs.find(x=>x.cid===i.song);return s?{uid:i.uid||uid(),song:s.id,semi:i.semi??0}:null}).filter(Boolean);qSets.add(o.id)};
+   o.items=arr(r.items).map(i=>itemIn(i,cid=>{const s=lib.songs.find(x=>x.cid===cid);return s&&s.id})).filter(Boolean);qSets.add(o.id)};
   const freeId=x=>x&&!lib.songs.some(s=>s.id===x)&&!lib.setlists.some(s=>s.id===x)?x:uid();
   /* online, niet in de map: nieuw (bijvoorbeeld op de telefoon gemaakt), tenzij het hier verwijderd is en online niet meer veranderde */
   const fresh=(col,cid,r)=>!listOf(col).some(o=>o.cid===cid)&&!(!first&&K[cid]===dh(r));
@@ -757,7 +807,7 @@ function cloudFull(){return cq(async()=>{
   if(gone.length){const many=gone.length>5&&gone.length>(lib.songs.length+lib.setlists.length)/2;
    if(!many||await ask('Ook uit je map verwijderen?',gone.length+' nummers en setlists zijn online verwijderd, bijvoorbeeld op je telefoon. Zal ik ze ook uit de map "'+rootDir.name+'" verwijderen?',['Ja, uit de map verwijderen','Nee, weer online zetten'])===0){
     for(const[col,o]of gone){const list=listOf(col),i=list.indexOf(o);if(i>=0)list.splice(i,1);del(col,o._file);delete H[o.id];
-     if(col==='songs')for(const sl of lib.setlists){const n=sl.items.length;sl.items=sl.items.filter(it=>it.song!==o.id);if(n!==sl.items.length){qSets.add(sl.id);wput('setlists',sl.cid,setDoc(sl))}}}
+     if(col==='songs')for(const sl of lib.setlists){const n=sl.items.length;sl.items=sl.items.filter(it=>it.kind==='m'||it.song!==o.id);if(n!==sl.items.length){qSets.add(sl.id);wput('setlists',sl.cid,setDoc(sl))}}}
     pulled+=gone.length}
    else for(const[col,o]of gone)wput(col,o.cid,(col==='songs'?songDoc:setDoc)(o))}
   if(orph.length){const tot=R.songs.size+R.setlists.size,many=orph.length>5&&orph.length>tot/2;
@@ -777,7 +827,7 @@ async function cloudLoad(){clearTimeout(cRetry);cState='busy';cloudUI();
   const ids=new Set(),byCid=new Map();
   const songs=[...R.songs].map(([cid,d])=>{let id=d.id||cid;if(ids.has(id))id=cid;ids.add(id);byCid.set(cid,id);return{id,cid,semi:d.semi||0,cols:d.cols===1?1:2,fs:d.fs||null,text:d.text||''}});
   const sets=[...R.setlists].map(([cid,d])=>{let id=d.id||cid;if(ids.has(id))id=cid;ids.add(id);
-   return{id,cid,name:d.name||'',date:d.date||'',cover:!!d.cover,shared:!!d.shared,items:arr(d.items).map(i=>({uid:i.uid||uid(),song:byCid.get(i.song),semi:i.semi??0})).filter(i=>i.song)}});
+   return{id,cid,name:d.name||'',date:d.date||'',cover:!!d.cover,shared:!!d.shared,items:arr(d.items).map(i=>itemIn(i,c=>byCid.get(c))).filter(Boolean)}});
   hcommit();for(const s of songs){const o=lib.songs.find(x=>x.id===s.id);if(o&&o.text!==s.text)delete H[s.id]}
   lib.songs=songs;lib.setlists=sets;
   if(!song())songId=view==='lib'?((sorted()[0]||{}).id||null):null;
@@ -856,6 +906,7 @@ const ICONS={
  cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/>',
  share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
  link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+ wave:'<path d="M2 12h2l3-7 4 14 4-10 2 3h5"/>',pause:'<path d="M9 5v14M15 5v14"/>',
  back:'<path d="m15 18-6-6 6-6"/>',
  refresh:'<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>',
  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
@@ -891,10 +942,14 @@ document.getElementById('app').innerHTML=`<div class="app">
    <label class="w2">CCLI<input type="text" data-m="ccli" placeholder="Nummer"></label>
   </div>
  </details>
+ <details class="meta" id="inotes" hidden><summary>${ic('chev')}Notities voor deze setlist</summary><div class="nbox"><textarea id="inote" spellcheck="false" aria-label="Notities voor deze setlist" placeholder="Bijvoorbeeld de intro, de volgorde of hoe je naar het volgende nummer gaat. Komt onderaan het blad, alleen in deze setlist."></textarea></div></details>
  <div class="hintbar" id="keyhint" hidden></div>
  <div class="tools"><button class="btn sm" id="secbtn" title="Sectiekop invoegen">${ic('plus')}Sectie</button><span class="chips" id="chips"></span></div>
  <textarea id="txt" spellcheck="false" aria-label="Tekst en akkoorden" placeholder="Plak hier akkoorden met tekst, bijvoorbeeld van Ultimate Guitar of SongSelect.&#10;Akkoorden boven de tekst komen vanzelf boven het juiste woord."></textarea>
  <div class="estate" id="eempty"></div>
+ <div id="mform"><div class="eh"><div class="tt"><b id="mtitle">Moment</b><small>Geen nummer: gebed, spreken of preek. Alleen in deze setlist.</small></div><button class="ib" id="mmore" title="Meer acties" aria-label="Meer acties">${ic('more')}</button></div>
+  <div class="mgrid"><label class="w3">Naam<input type="text" id="mname" placeholder="Bijvoorbeeld Gebed of Preek"></label><label class="w2">Toonsoort<select id="mkey"></select></label><label>Piano<select id="mplay"><option value="pad">Pad</option><option value="stil">Niet spelen</option></select></label></div>
+  <div class="nbox"><textarea id="mnote" spellcheck="false" aria-label="Wat je speelt" placeholder="Wat je speelt, bijvoorbeeld: pad C#m, A, E, B, elk akkoord 8 tellen, zacht."></textarea></div></div>
 </section>
 <section class="pane" id="preview">
  <div class="ph" id="ph">
@@ -917,6 +972,7 @@ document.getElementById('app').innerHTML=`<div class="app">
 <div class="wrow"><button class="btn pri" id="wgo">Map kiezen</button><button class="btn" id="wother">Andere map</button><button class="btn" id="wskip">Later</button></div></div></div>
 <dialog id="dlg"><h3 id="dlgt"></h3><p id="dlgp"></p><div class="drow" id="dlgb"></div></dialog>
 <dialog id="setdlg"></dialog>
+<dialog id="notedlg"></dialog>
 <dialog id="helpdlg" class="wide"></dialog>`;
 
 function ask(title,text,buttons){return new Promise(res=>{const d=$('#dlg');$('#dlgt').textContent=title;$('#dlgp').textContent=text;
@@ -932,6 +988,8 @@ function matches(s,qq){if(!qq)return true;const m=metaOf(s),h=((m.title||'')+' '
 function sorted(){return lib.songs.slice().sort((a,b)=>titleOf(a).localeCompare(titleOf(b),'nl'))}
 function sortedSets(){return lib.setlists.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(a.name||'').localeCompare(b.name||'','nl'))}
 const plural=(n,a,b)=>n+' '+(n===1?a:b);
+const nSongs=sl=>sl.items.filter(i=>i.kind!=='m').length;
+const curMoment=()=>{const it=curItem();return it&&it.kind==='m'?it:null};
 
 /* ===== meldingen en menu's ===== */
 let lastUndo=null;
@@ -1002,7 +1060,7 @@ function renderSidebar(){
  const sets=sortedSets();
  $('#sb').innerHTML=`<button class="nav ${view==='lib'?'on':''}" id="navlib" title="Bibliotheek">${ic('music')}<span class="lbl">Bibliotheek</span><span class="cnt">${lib.songs.length}</span></button>
  <div class="sbh"><span>Setlists</span><button class="ib" id="sbnew" title="Nieuwe setlist (Ctrl+Shift+N)" aria-label="Nieuwe setlist">${ic('plus')}</button></div>
- <ul class="sets">${sets.map(s=>{const d=s.date?new Date(s.date+'T12:00'):null,ok=d&&!isNaN(d);return`<li><button class="set ${view==='set'&&s.id===slId?'on':''}" data-set="${esc(s.id)}" title="${esc(s.name||'Naamloze setlist')}${s.date?' · '+esc(dateLong(s.date)):''}"><span class="dt">${ok?`<b>${d.getDate()}</b>${MONTHS[d.getMonth()]}`:ic('list')}</span><span class="lbl"><b>${esc(s.name||'Naamloze setlist')}</b><small>${plural(s.items.length,'nummer','nummers')}${s.shared?' · <span class="sharetag">gedeeld</span>':''}</small></span></button></li>`}).join('')||'<li class="sbempty lbl">Nog geen setlists</li>'}</ul>
+ <ul class="sets">${sets.map(s=>{const d=s.date?new Date(s.date+'T12:00'):null,ok=d&&!isNaN(d);return`<li><button class="set ${view==='set'&&s.id===slId?'on':''}" data-set="${esc(s.id)}" title="${esc(s.name||'Naamloze setlist')}${s.date?' · '+esc(dateLong(s.date)):''}"><span class="dt">${ok?`<b>${d.getDate()}</b>${MONTHS[d.getMonth()]}`:ic('list')}</span><span class="lbl"><b>${esc(s.name||'Naamloze setlist')}</b><small>${plural(nSongs(s),'nummer','nummers')}${s.shared?' · <span class="sharetag">gedeeld</span>':''}</small></span></button></li>`}).join('')||'<li class="sbempty lbl">Nog geen setlists</li>'}</ul>
  <div class="sbf"><button class="ib" id="sbtog" title="Zijbalk in- of uitklappen (Ctrl+B)" aria-label="Zijbalk in- of uitklappen">${ic('sidebar')}</button></div>`;
 }
 let listKey='';
@@ -1027,14 +1085,23 @@ function renderRows(){
   R.innerHTML=list.map(s=>{const m=metaOf(s),k=keyOf(m,s.semi||0);return`<li><button class="row ${s.id===songId?'on':''}" data-song="${esc(s.id)}" draggable="true"><span class="t"><b>${esc(titleOf(s))}</b><small>${esc(m.subtitle||'')}</small></span>${k?`<span class="kb${(s.semi||0)%12?' tr':''}"${(s.semi||0)%12?' title="Getransponeerd"':''}>${esc(k.name)}</span>`:''}</button></li>`}).join('')||`<li class="empty">${q?'Geen nummers gevonden.':'Nog geen nummers. Klik op <b>+ Nummer</b> of sleep .cho-bestanden hierheen.'}</li>`;
   const lf=$('#lf');if(lf)lf.textContent=plural(lib.songs.length,'nummer','nummers')+' · '+(W.matchMedia&&W.matchMedia('(pointer:coarse)').matches?'houd ingedrukt':'rechtsklik')+' voor meer opties';
  }else{const sl=setl();if(!sl)return;
-  R.innerHTML=`<li><button class="row ${!slItem?'on':''}" id="slov">${ic('eye')}<span class="t"><b>Hele setlist</b><small>${plural(sl.items.length,'nummer','nummers')}${sl.cover?' + voorblad':''}</small></span></button></li>`+
-   sl.items.map((it,i)=>{const s=lib.songs.find(x=>x.id===it.song);if(!s)return'';const k=keyOf(metaOf(s),it.semi??s.semi??0);
-   return`<li class="it ${it.uid===slItem?'on':''}" data-uid="${esc(it.uid)}"><span class="grip" aria-hidden="true" title="Slepen om te verplaatsen">⋮⋮</span><button class="row" data-item="${esc(it.uid)}"><span class="num">${i+1}</span><span class="t"><b>${esc(titleOf(s))}</b><small>${esc(metaOf(s).subtitle||'')}</small></span>${k?`<span class="kb">${esc(k.name)}</span>`:''}</button><button class="ib x" data-rm="${esc(it.uid)}" title="Uit setlist halen" aria-label="Uit setlist halen">${ic('x')}</button></li>`}).join('')+(sl.items.length?'':'<li class="empty">Deze setlist is nog leeg. Voeg hieronder nummers toe, of sleep ze uit de bibliotheek naar de setlist in de zijbalk.</li>');
+  R.innerHTML=`<li><button class="row ${!slItem?'on':''}" id="slov">${ic('eye')}<span class="t"><b>Hele setlist</b><small>${plural(nSongs(sl),'nummer','nummers')}${sl.cover?' + voorblad':''}</small></span></button></li>`+
+   (()=>{let n=0;return sl.items.map(it=>{const grip=`<span class="grip" aria-hidden="true" title="Slepen om te verplaatsen">⋮⋮</span>`,x=`<button class="ib x" data-rm="${esc(it.uid)}" title="Uit setlist halen" aria-label="Uit setlist halen">${ic('x')}</button>`;
+   if(it.kind==='m')return`<li class="it mom ${it.uid===slItem?'on':''}" data-uid="${esc(it.uid)}">${grip}<button class="row" data-item="${esc(it.uid)}"><span class="num">${ic(it.play==='stil'?'pause':'wave')}</span><span class="t"><b>${esc(it.title||'Moment')}</b><small>${it.play==='stil'?'Niet spelen':'Pad'}${it.note?' · '+esc(it.note.split('\n')[0]):''}</small></span>${it.key?`<span class="kb">${esc(it.key)}</span>`:''}</button>${x}</li>`;
+   const s=lib.songs.find(y=>y.id===it.song);if(!s)return'';n++;const k=keyOf(metaOf(s),it.semi??s.semi??0);
+   return`<li class="it ${it.uid===slItem?'on':''}" data-uid="${esc(it.uid)}">${grip}<button class="row" data-item="${esc(it.uid)}"><span class="num">${n}</span><span class="t"><b>${esc(titleOf(s))}</b><small>${it.note&&it.note.trim()?'<span class="sharetag">notities</span>'+(metaOf(s).subtitle?' · ':''):''}${esc(metaOf(s).subtitle||'')}</small></span>${k?`<span class="kb">${esc(k.name)}</span>`:''}</button>${x}</li>`}).join('')})()+(sl.items.length?'':'<li class="empty">Deze setlist is nog leeg. Voeg hieronder nummers toe, of sleep ze uit de bibliotheek naar de setlist in de zijbalk.</li>');
  }
 }
+let noteUid=null;
 function renderEditor(){
- const E=$('#editor'),s=song(),sl=setl(),ov=view==='set'&&sl&&!slItem;
+ const E=$('#editor'),s=song(),sl=setl(),ov=view==='set'&&sl&&!slItem,mo=curMoment(),it=curItem();
  if(edId&&(!s||ov||edId!==s.id))hcommit();
+ E.classList.toggle('mom',!!mo);
+ if(mo){E.classList.remove('none');edId=null;$('#mtitle').textContent=mo.title||'Moment';
+  const set=(id,v)=>{const el=$(id);if(el!==document.activeElement)el.value=v};
+  const ks=$('#mkey');const o=KEYOPTS.slice();if(mo.key&&!o.includes(mo.key))o.push(mo.key);ks.innerHTML=o.map(x=>`<option value="${esc(x)}">${x?esc(x):'Geen'}</option>`).join('');ks.value=mo.key||'';
+  set('#mname',mo.title||'');set('#mnote',mo.note||'');$('#mplay').value=mo.play==='stil'?'stil':'pad';return}
+ const ni=$('#inotes');ni.hidden=!(it&&s);if(it&&s){if(noteUid!==it.uid){noteUid=it.uid;ni.open=!!(it.note&&it.note.trim())}const n=$('#inote');if(n!==document.activeElement)n.value=it.note||''}
  if(!s||ov){E.classList.add('none');edId=null;
   $('#eempty').innerHTML=ov?`<div>${ic('list')}<h3>${esc(sl.name||'Setlist')}</h3><p>Rechts zie je de hele setlist zoals de PDF wordt. Klik op een nummer om het te bewerken of de toonsoort voor deze setlist te kiezen.</p></div>`:`<div>${ic('music')}<h3>Geen nummer gekozen</h3><p>Kies links een nummer, of maak een nieuw nummer met <kbd>Ctrl</kbd> + <kbd>N</kbd>.</p></div>`;return}
  E.classList.remove('none');const t=$('#txt');
@@ -1059,14 +1126,17 @@ function renderChips(m,g){
  const cs=k.minor?[n(0)+'m',n(3),n(5)+'m',n(7)+'m',n(7),n(8),n(10)]:[n(0),n(2)+'m',n(4)+'m',n(5),n(7),n(9)+'m',n(0)+'/'+n(4),n(7)+'/'+n(11)];
  C.innerHTML=`<span class="lbl">Akkoord:</span>`+cs.map(c=>`<button class="chip" data-chord="${esc(c)}" title="[${esc(c)}] invoegen op de cursor">${esc(c)}</button>`).join('');
 }
+const itemExtra=()=>{const sl=setl();if(!sl||!slItem)return null;const r=setRows(sl).find(x=>x.uid===slItem);return r&&r.extra&&r.extra.length?r.extra:null};
+const momentSong=m=>({id:'moment',cols:1,fs:null,text:'{title: '+String(m.title||'Moment').replace(/[{}]/g,'')+'}\n{subtitle: '+(m.play==='stil'?'Niet spelen':'Pad')+'}\n'+(m.key?'{key: '+m.key+'}\n':'')});
 function renderPrev(){
- const P=$('#pages'),M=$('#msg'),sl=setl(),ov=view==='set'&&sl&&!slItem;M.className='msg';M.textContent='';
- $('#ph').classList.toggle('ov',!!ov);
- if(ov){const pages=setlistPages(sl);$('#phinfo').textContent=plural(sl.items.length,'nummer','nummers')+' · '+plural(pages.length,'pagina',"pagina's");
-  P.innerHTML=pages.length?pages.map(svgPage).join(''):'<p class="empty">Voeg nummers toe om de setlist hier te zien.</p>';$('#pdf').disabled=$('#print').disabled=!sl.items.length;return}
+ const P=$('#pages'),M=$('#msg'),sl=setl(),ov=view==='set'&&sl&&!slItem,mo=curMoment();M.className='msg';M.textContent='';
+ $('#ph').classList.toggle('ov',!!(ov||mo));
+ if(mo){$('#phinfo').textContent='Moment · alleen in deze setlist';P.innerHTML=fit(momentSong(mo),0,mo.note?[{head:'WAT JE SPEELT',text:mo.note}]:null).pages.map(svgPage).join('');$('#pdf').disabled=$('#print').disabled=true;return}
+ if(ov){const pages=setlistPages(sl);$('#phinfo').textContent=plural(nSongs(sl),'nummer','nummers')+' · '+plural(pages.length,'pagina',"pagina's");
+  P.innerHTML=pages.length?pages.map(svgPage).join(''):'<p class="empty">Voeg nummers toe om de setlist hier te zien.</p>';$('#pdf').disabled=$('#print').disabled=!nSongs(sl);return}
  const s=song();$('#pdf').disabled=$('#print').disabled=!s;
  if(!s){P.innerHTML='<p class="empty">Kies of maak een nummer.</p>';return}
- const semi=curSemi(),L=fit(s,semi),k0=keyOf(metaOf(s),semi),kw=keyOf(metaOf(s),0),ks=$('#key');
+ const semi=curSemi(),L=fit(s,semi,itemExtra()),k0=keyOf(metaOf(s),semi),kw=keyOf(metaOf(s),0),ks=$('#key');
  if(k0){ks.disabled=false;ks.innerHTML=(k0.minor?MIN:MAJ).map((k,i)=>`<option value="${i}"${i===k0.i?' selected':''}>${k}</option>`).join('')}
  else{ks.disabled=true;ks.innerHTML=`<option>${semi%12?(semi>0?'+':'')+semi:'?'}</option>`}
  const r=$('#reset');r.hidden=!(semi%12);if(semi%12){r.innerHTML=ic('undo')+(kw?esc(kw.name):'0');r.title='Terug naar de originele toonsoort'+(kw?' ('+kw.name+')':'')}
@@ -1090,7 +1160,7 @@ function addToSet(sid,songid){const sl=lib.setlists.find(x=>x.id===sid),s=lib.so
  sl.items.push({uid:uid(),song:s.id,semi:s.semi||0});markSet(sid);renderSidebar();if(view==='set'&&slId===sid){renderRows();renderPrev()}
  toast('“'+titleOf(s)+'” toegevoegd aan “'+(sl.name||'Setlist')+'”')}
 function removeItem(u){const sl=setl();if(!sl)return;const i=sl.items.findIndex(x=>x.uid===u);if(i<0)return;const it=sl.items.splice(i,1)[0],sid=sl.id;if(slItem===u)slItem=null;markSet(sid);renderAll();
- const s=lib.songs.find(x=>x.id===it.song);toast('“'+(s?titleOf(s):'Nummer')+'” uit de setlist gehaald',{label:'Ongedaan maken',fn:()=>{const S=lib.setlists.find(x=>x.id===sid);if(!S)return;S.items.splice(Math.min(i,S.items.length),0,it);markSet(sid);renderAll()}},{undo:true})}
+ const s=lib.songs.find(x=>x.id===it.song);toast('“'+(s?titleOf(s):it.kind==='m'?(it.title||'Moment'):'Nummer')+'” uit de setlist gehaald',{label:'Ongedaan maken',fn:()=>{const S=lib.setlists.find(x=>x.id===sid);if(!S)return;S.items.splice(Math.min(i,S.items.length),0,it);markSet(sid);renderAll()}},{undo:true})}
 function moveItem(u,d){const sl=setl();if(!sl)return;const i=sl.items.findIndex(x=>x.uid===u),j=i+d;if(i<0||j<0||j>=sl.items.length)return;const[it]=sl.items.splice(i,1);sl.items.splice(j,0,it);markSet(sl.id);renderRows();renderPrev()}
 function deleteSong(id){
  const i=lib.songs.findIndex(x=>x.id===id);if(i<0)return;const s=lib.songs[i],refs=[],si=sorted().findIndex(x=>x.id===id);
@@ -1109,9 +1179,9 @@ function deleteSetlist(id){
  toast('Setlist “'+(sl.name||'Naamloos')+'” verwijderd',{label:'Ongedaan maken',fn:()=>{lib.setlists.push({...sl,_file:null});markSet(sl.id);openSet(sl.id)}},{undo:true});
 }
 function dupSetlist(id){const sl=lib.setlists.find(x=>x.id===id);if(!sl)return;const nid=uid();lib.setlists.push({id:nid,name:(sl.name||'Setlist')+' (kopie)',date:'',cover:!!sl.cover,items:sl.items.map(i=>({...i,uid:uid()}))});markSet(nid);openSet(nid);toast('Kopie van de setlist gemaakt')}
-function songPdf(s,semi){const k=keyOf(metaOf(s),semi);return{blob:makePdf([{song:s,semi}]),name:safe(titleOf(s)+(k?' ('+k.name+')':''))+'.pdf'}}
-function setPdf(sl){const items=setItems(sl);if(!items.length)return null;return{blob:makePdf(items,sl.cover?sl:null),name:safe((sl.date?sl.date+' ':'')+(sl.name||'Setlist'))+'.pdf'}}
-function currentPdf(){const sl=setl();if(view==='set'&&sl&&!slItem)return setPdf(sl);const s=song();return s?songPdf(s,curSemi()):null}
+function songPdf(s,semi,extra){const k=keyOf(metaOf(s),semi);return{blob:makePdf([{song:s,semi,extra}]),name:safe(titleOf(s)+(k?' ('+k.name+')':''))+'.pdf'}}
+function setPdf(sl){const items=setRows(sl);if(!items.some(x=>x.song))return null;return{blob:makePdf(items,sl.cover?sl:null),name:safe((sl.date?sl.date+' ':'')+(sl.name||'Setlist'))+'.pdf'}}
+function currentPdf(){const sl=setl();if(view==='set'&&sl&&!slItem)return setPdf(sl);const s=song();return s?songPdf(s,curSemi(),itemExtra()):null}
 function exportPdf(){const x=currentPdf();if(x)savePdf(x.blob,x.name)}
 function printPdf(){const x=currentPdf();if(x)openBlob(x.blob,x.name)}
 function transpose(d){const s=song();if(!s||(view==='set'&&!slItem))return;chg(()=>setSemi((curSemi()+d)%12))}
@@ -1127,10 +1197,10 @@ function songMenuItems(id){const s=lib.songs.find(z=>z.id===id);if(!s)return[];c
   '-',{head:'Toevoegen aan setlist'},...sets.map(sl=>({label:sl.name||'Naamloze setlist',icon:'list',fn:()=>addToSet(sl.id,id)})),{label:'Nieuwe setlist…',icon:'plus',fn:()=>{const nid=newSetlist();addToSet(nid,id)}},
   '-',{label:'Verwijderen',icon:'trash',kbd:'Del',danger:true,fn:()=>deleteSong(id)}]}
 function setMenuItems(id){const sl=lib.setlists.find(z=>z.id===id);if(!sl)return[];
- return[{label:'Openen',icon:'list',fn:()=>openSet(id)},{label:'PDF van setlist opslaan',icon:'download',disabled:!sl.items.length,fn:()=>{const x=setPdf(sl);if(x)savePdf(x.blob,x.name)}},{label:'Kopie maken',icon:'copy',fn:()=>dupSetlist(id)},...(CLOUDOK?['-',...shareMenuItems(sl)]:[]),'-',{label:'Setlist verwijderen',icon:'trash',danger:true,fn:()=>deleteSetlist(id)}]}
+ return[{label:'Openen',icon:'list',fn:()=>openSet(id)},{label:'PDF van setlist opslaan',icon:'download',disabled:!sl.items.length,fn:()=>{const x=setPdf(sl);if(x)savePdf(x.blob,x.name)}},{label:'Kopie maken',icon:'copy',fn:()=>dupSetlist(id)},'-',{label:'Moment toevoegen (gebed, preek…)',icon:'wave',fn:()=>{openSet(id);addMoment(null)}},{label:'Notities plakken…',icon:'edit',fn:()=>{openSet(id);openNoteImport()}},...(CLOUDOK?['-',...shareMenuItems(sl)]:[]),'-',{label:'Setlist verwijderen',icon:'trash',danger:true,fn:()=>deleteSetlist(id)}]}
 function itemMenuItems(u){const sl=setl(),i=sl?sl.items.findIndex(x=>x.uid===u):-1;if(i<0)return[];const it=sl.items[i];
  return[{label:'Openen',icon:'edit',fn:()=>openItem(u)},{label:'Omhoog',icon:'up',disabled:i===0,fn:()=>moveItem(u,-1)},{label:'Omlaag',icon:'down',disabled:i===sl.items.length-1,fn:()=>moveItem(u,1)},
-  {label:'Nummer in bibliotheek openen',icon:'music',fn:()=>openSong(it.song)},'-',{label:'Uit setlist halen',icon:'x',kbd:'Del',danger:true,fn:()=>removeItem(u)}]}
+  ...(it.kind==='m'?[]:[{label:'Nummer in bibliotheek openen',icon:'music',fn:()=>openSong(it.song)}]),{label:'Moment hierna invoegen',icon:'wave',fn:()=>addMoment(u)},'-',{label:'Uit setlist halen',icon:'x',kbd:'Del',danger:true,fn:()=>removeItem(u)}]}
 function editorMenuItems(){const s=song();if(!s)return[];return[{label:'Dupliceren',icon:'copy',kbd:'Ctrl+D',fn:()=>dupSong(s.id)},{label:'PDF opslaan',icon:'download',kbd:'Ctrl+E',fn:exportPdf},{label:'PDF openen / afdrukken',icon:'printer',kbd:'Ctrl+P',fn:printPdf},'-',{label:'Hoe schrijf ik een nummer?',icon:'help',fn:()=>openHelp()},'-',{label:'Nummer verwijderen',icon:'trash',danger:true,fn:()=>deleteSong(s.id)}]}
 
 /* ===== events: zijbalk ===== */
@@ -1219,6 +1289,46 @@ $('#keyhint').addEventListener('click',e=>{const b=e.target.closest('[data-setke
 $('#secbtn').addEventListener('click',e=>menuAt(e.currentTarget,['Intro','Couplet 1','Couplet 2','Couplet 3','Pre-chorus','Refrein','Bridge','Tussenspel','Instrumentaal','Outro','Tag'].map(n=>({label:'['+n+']',fn:()=>insertSection(n)}))));
 $('#chips').addEventListener('mousedown',e=>{if(e.target.closest('.chip'))e.preventDefault()});
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)insertAt('['+b.dataset.chord+']')});
+
+/* notities per setlist-item en momenten */
+let tnT;
+$('#inote').addEventListener('input',e=>{const it=curItem();if(!it)return;it.note=e.target.value;markSet(slId);clearTimeout(tnT);tnT=setTimeout(()=>{renderPrev();renderRows()},300)});
+$('#mform').addEventListener('input',e=>{const it=curMoment(),t=e.target;if(!it)return;if(t.id==='mname'){it.title=t.value;$('#mtitle').textContent=t.value||'Moment'}else if(t.id==='mnote')it.note=t.value;else return;
+ markSet(slId);clearTimeout(tnT);tnT=setTimeout(()=>{renderRows();renderPrev()},300)});
+$('#mform').addEventListener('change',e=>{const it=curMoment(),t=e.target;if(!it)return;if(t.id==='mkey')it.key=t.value;else if(t.id==='mplay')it.play=t.value;else return;markSet(slId);renderRows();renderPrev()});
+$('#mmore').addEventListener('click',e=>{if(slItem)menuAt(e.currentTarget,itemMenuItems(slItem))});
+function addMoment(after){const sl=setl();if(!sl)return;after=after===undefined?slItem:after;const it={uid:uid(),kind:'m',title:'Gebed',key:'',play:'pad',note:''};
+ const i=after?sl.items.findIndex(x=>x.uid===after):-1;sl.items.splice(i<0?sl.items.length:i+1,0,it);markSet(sl.id);openItem(it.uid);
+ setTimeout(()=>{const n=$('#mname');if(n&&n.focus){n.focus();n.select()}},0)}
+/* plakken: blokken die beginnen met "# Titel van een nummer" of "# Moment: Naam | toonsoort | pad of stil" */
+function importNotes(sl,txt){
+ const blocks=[];let cur=null;
+ for(const line of String(txt).replace(/\r/g,'').split('\n')){if(/^\s*```/.test(line))continue;const m=line.match(/^#\s+(.+?)\s*$/);if(m){cur={head:m[1],lines:[]};blocks.push(cur)}else if(cur)cur.lines.push(line)}
+ const norm=t=>String(t).toLowerCase().replace(/\(.*?\)/g,'').replace(/[^a-z0-9\u00e0-\u00ff]+/g,' ').trim();
+ let after=null,nSong=0,nMom=0;const miss=[];
+ for(const b of blocks){const text=b.lines.join('\n').replace(/^\s*\n/,'').replace(/\s+$/,'');
+  const mm=b.head.match(/^moment\s*:\s*(.*)$/i);
+  if(mm){const[title='',key='',play='']=mm[1].split('|').map(x=>x.trim()),pl=/stil|niet/i.test(play)?'stil':'pad';
+   let it=sl.items.find(x=>x.kind==='m'&&norm(x.title||'')===norm(title));
+   if(it)Object.assign(it,{title:title||it.title,key,play:pl,note:text});
+   else{it={uid:uid(),kind:'m',title:title||'Moment',key,play:pl,note:text};sl.items.splice(after?sl.items.indexOf(after)+1:0,0,it)}
+   after=it;nMom++;continue}
+  const h=norm(b.head);
+  const it=sl.items.find(x=>{if(x.kind==='m')return false;const s=lib.songs.find(y=>y.id===x.song);if(!s)return false;const t=norm(titleOf(s));return t===h||(h.length>3&&(t.startsWith(h)||h.startsWith(t)))});
+  if(!it){miss.push(b.head);continue}
+  it.note=text;after=it;nSong++}
+ return{nSong,nMom,miss}}
+function openNoteImport(){const sl=setl();if(!sl)return;const d=$('#notedlg');
+ d.innerHTML=`<div class="dh"><h3>Notities plakken</h3><button class="ib" data-close aria-label="Sluiten">${ic('x')}</button></div>
+ <p class="hint">Plak notities voor “${esc(sl.name||'Setlist')}”. Elk blok begint met <code># Titel van het nummer</code>. Een moment zonder nummer begin je met <code># Moment: Naam | toonsoort | pad</code> (of <code>stil</code>); het komt na het blok ervoor. Nog een keer plakken werkt de notities bij.</p>
+ <textarea id="ntxt" class="ntxt" spellcheck="false" placeholder="# Zing voor de Heer&#10;Intro: D C D C&#10;&#10;# Moment: Gebed | C | pad&#10;F G Am C, 8 tellen per akkoord"></textarea>
+ <div class="drow" style="margin-top:12px"><button class="btn pri" id="ngo">Toevoegen aan de setlist</button><button class="btn" data-close>Annuleren</button></div>`;
+ d.showModal()}
+$('#notedlg').addEventListener('click',e=>{const d=$('#notedlg');if(e.target===d||e.target.closest('[data-close]')){d.close();return}
+ if(!e.target.closest('#ngo'))return;const sl=setl();if(!sl)return;const before=JSON.stringify(sl.items),r=importNotes(sl,$('#ntxt').value);
+ if(!r.nSong&&!r.nMom){toast('Geen blokken gevonden. Elk blok begint met # en de titel van een nummer.');return}
+ d.close();markSet(sl.id);slItem=null;renderAll();
+ toast('Notities bij '+plural(r.nSong,'nummer','nummers')+(r.nMom?' en '+plural(r.nMom,'moment','momenten'):'')+(r.miss.length?'. Niet gevonden: '+r.miss.join(', '):''),{label:'Ongedaan maken',fn:()=>{sl.items=JSON.parse(before);markSet(sl.id);renderAll()}},{undo:true,ms:9000})});
 
 /* ===== events: voorbeeld ===== */
 $('#up').addEventListener('click',()=>transpose(1));

@@ -30,6 +30,7 @@ a{color:inherit;text-decoration:none}
 .tb{display:flex;align-items:center;gap:4px;height:54px;padding:0 max(6px,env(safe-area-inset-right)) 0 max(6px,env(safe-area-inset-left))}
 .tbb{display:inline-grid;place-items:center;width:44px;height:44px;border:0;background:none;border-radius:10px;color:var(--tbink);flex:none}
 .tbb:active{background:#2b2b2b}
+.tbb.off{opacity:.3;pointer-events:none}
 .tb .logo{width:30px;height:25px;flex:none;margin:0 6px 0 8px}
 .tt{flex:1;display:flex;flex-direction:column;overflow:hidden;line-height:1.2}
 .tt b{font-size:16.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -116,7 +117,7 @@ main{max-width:760px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)
 .songs li.mo{display:flex;align-items:center;gap:12px;min-height:46px;padding:4px 8px 4px 10px;color:var(--mute);border-top:1px solid var(--line)}
 .songs li.mo:first-child{border-top:0}
 .songs li.mo b{font-weight:500;font-style:italic}
-.pn{position:sticky;bottom:0;z-index:9;margin-top:8px;display:flex;align-items:center;gap:6px;padding:8px max(10px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:var(--panel);border-top:1px solid var(--line)}
+.pn{margin:8px 0 calc(16px + env(safe-area-inset-bottom));border-radius:12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px;padding:8px max(10px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:var(--panel);border-top:1px solid var(--line)}
 .pn a,.pn span.off{flex:1;display:flex;align-items:center;gap:4px;min-height:46px;padding:0 6px;border-radius:10px;overflow:hidden;font-size:14px}
 .pn a:active{background:var(--panel2)}
 .pn a span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -471,6 +472,7 @@ const ICONS={
  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
  music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
  guitar:'<path d="m20 4-6.5 6.5"/><path d="m18 2 4 4"/><circle cx="8.5" cy="15.5" r="5.5"/><circle cx="8.5" cy="15.5" r="1.5"/>',
+ prevs:'<path d="M18 19 9 12l9-7z"/><path d="M6 5v14"/>',nexts:'<path d="m6 5 9 7-9 7z"/><path d="M18 5v14"/>',
  note:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
  wifi:'<path d="M2 8.8a15 15 0 0 1 20 0M5 12.9a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0M12 20h.01"/>'
 };
@@ -566,7 +568,8 @@ function topbar(kind){
  if(kind==='song'){back=`<a class="tbb" href="#${esc(data.id)}" aria-label="Terug naar de setlist">${ic('back')}</a>`;title=data.name;sub='Nummer '+(cur+1)+' van '+data.items.length}
  else if(kind==='list'){back=`<a class="tbb" href="#" aria-label="Alle setlists">${ic('back')}</a>`;title=data.name;sub=[dateLong(data.date),plural(data.items.length,'nummer','nummers')].filter(Boolean).join(' · ')}
  else if(kind==='msg'){back=`<a class="tbb" href="#" aria-label="Alle setlists">${ic('back')}</a>`;title='Setlist'}
- return`<div class="tb">${back}${kind==='home'?logoSvg('logo'):''}<div class="tt"><b>${esc(title)}</b><small>${esc(sub)}</small></div><button class="tbb" id="more" aria-label="Meer">${ic('more')}</button></div>`;
+ const pn=kind==='song'?`<a class="tbb${cur>0?'':' off'}" href="#${esc(data.id)}/${cur}" aria-label="Vorig nummer">${ic('prevs')}</a><a class="tbb${cur<data.items.length-1?'':' off'}" href="#${esc(data.id)}/${cur+2}" aria-label="Volgend nummer">${ic('nexts')}</a>`:'';
+ return`<div class="tb">${back}${kind==='home'?logoSvg('logo'):''}<div class="tt"><b>${esc(title)}</b><small>${esc(sub)}</small></div>${pn}<button class="tbb" id="more" aria-label="Meer">${ic('more')}</button></div>`;
 }
 function homeHTML(){
  const r=st.recent;
@@ -578,7 +581,7 @@ function homeHTML(){
 function listHTML(){
  return`<main><div class="hero"><h1>${esc(data.name)}</h1><p>${esc([dateLong(data.date),plural(data.items.length,'nummer','nummers')].filter(Boolean).join(' · '))}</p>
  ${stale?`<p class="warn">Geen internet: je ziet de versie van de vorige keer.</p>`:''}
- ${data.items.length?`<button class="btn pri" id="pdfall">${ic('download')}PDF van de setlist</button>`:''}<button class="btn gtr${st.guitar?' on':''}" id="gtr" aria-pressed="${st.guitar}">${ic('guitar')}Gitaar${st.guitar?': capo aan':''}</button></div>
+ ${data.items.length?`<button class="btn pri" id="pdfall">${ic('download')}PDF van de setlist</button>`:''}<button class="btn gtr${st.guitar?' on':''}" id="gtr" aria-pressed="${st.guitar}">${ic('guitar')}Gitaar${st.guitar?': capo aan':''}</button>${hasNotes()?`<button class="btn gtr${st.notes?' on':''}" id="ntg" aria-pressed="${st.notes}">${ic('note')}Notities${st.notes?' aan':' uit'}</button>`:''}</div>
  <ul class="songs">${st.notes?(data.lead||[]).map(moRow).join(''):''}${data.items.map((it,i)=>{const s=it.song,m=parse(s.text).meta,k=keyOf(m,eff(it)),c=capoOf(it),sk=c?keyOf(m,shapeSemi(it)):null;
   return`<li><a href="#${esc(data.id)}/${i+1}"><span class="num">${i+1}</span><span class="t"><b>${esc(titleOfDoc(s))}</b><small>${esc(m.subtitle||'')}</small></span>${k?`<span class="kb${pers(it)?' tr':''}"${pers(it)?' title="Jouw toonsoort"':''}>${esc(st.guitar&&sk?sk.name:k.name)}${st.guitar?`<small>${c?'capo '+c:'geen capo'}</small>`:''}</span>`:''}${ic('chev')}</a></li>`+(st.notes?(it.after||[]).map(moRow).join(''):'')}).join('')||'<li class="hint">Deze setlist is nog leeg.</li>'}</ul>
  <p class="hint">Tik op een nummer om het te openen. Met <b>−</b> en <b>+</b> zet je een nummer in een andere toonsoort. Dat geldt alleen voor jou.${st.guitar?' <b>Gitaar:</b> je ziet de grepen die je speelt met de capo die erbij staat.':' Speel je gitaar? Zet <b>Gitaar</b> aan voor een capo per nummer.'}</p></main>`;
@@ -598,6 +601,7 @@ function songHTML(){
  const kn=snd?snd.name:(eff(it)%12?(eff(it)>0?'+':'')+eff(it):'–');
  let h=`<div class="bar"><span class="keyctl"><button id="dn" aria-label="Halve toon omlaag">${ic('minus')}</button><span class="kname">${esc(kn)}<small>${p?'JOUW KEY':'KEY'}</small></span><button id="up" aria-label="Halve toon omhoog">${ic('plus')}</button></span>
   ${p?`<button class="chipb" id="rst" title="Terug naar de toonsoort van de band">${ic('undo')}${esc(k0?k0.name:'Origineel')}</button>`:''}<span class="sp"></span>
+  ${hasNotes()?`<button class="tog${st.notes?' on':''}" id="ntg" aria-label="Notities tonen of verbergen" title="Notities tonen of verbergen">${ic('note')}</button>`:''}
   <button class="tog${st.chords?' on':''}" id="chd" aria-label="Akkoorden tonen of verbergen" title="Akkoorden tonen of verbergen">${ic('music')}</button>
   <button class="tog" id="zo" aria-label="Kleinere letters">A−</button><button class="tog" id="zi" aria-label="Grotere letters">A+</button></div>`
   +(st.guitar?`<div class="bar capobar"><span class="lbl">Capo</span><span class="keyctl"><button id="cdn" aria-label="Capo lager">${ic('minus')}</button><span class="kname">${cp||'–'}<small>${cp?'FRET':'GEEN'}</small></span><button id="cup" aria-label="Capo hoger">${ic('plus')}</button></span>
@@ -635,7 +639,7 @@ function openMenu(){const m=$('#menu'),{id}=hashParts(),it=data&&cur>=0?data.ite
  if(it)items.push({icon:'download',label:'PDF van dit nummer',fn:()=>pdfSong(it)});
  if(data&&id&&data.items.length)items.push({icon:'download',label:'PDF van de hele setlist',fn:pdfSet});
  if(items.length)items.push('-');
- if(hasNotes())items.push({icon:'note',label:st.notes?'Notities verbergen':'Notities tonen',fn:()=>{st.notes=!st.notes;saveSt();render();toast(st.notes?'Notities en momenten zichtbaar':'Notities en momenten verborgen')}});
+ if(hasNotes())items.push({icon:'note',label:st.notes?'Notities verbergen':'Notities tonen',fn:toggleNotes});
  items.push({icon:'guitar',label:st.guitar?'Gitaarmodus uitzetten':'Gitaarmodus (capo) aanzetten',fn:toggleGuitar});
  items.push({icon:'sun',label:'Thema: '+{system:'automatisch',light:'licht',dark:'donker'}[st.theme],fn:()=>{st.theme={system:'light',light:'dark',dark:'system'}[st.theme];saveSt();applyTheme();toast('Thema: '+{system:'automatisch (zoals je telefoon)',light:'licht',dark:'donker'}[st.theme])}});
  if(id)items.push({icon:'list',label:'Alle setlists',fn:()=>{W.location.hash=''}});
@@ -646,6 +650,7 @@ document.addEventListener('pointerdown',e=>{if(!$('#menu').hidden&&!e.target.clo
 
 /* ===== pdf ===== */
 function pdfSong(it){const k=keyOf(parse(it.song.text).meta,eff(it)),c=capoOf(it);download(makePdf([pdfItem(it)]),safe(titleOfDoc(it.song)+(k?' ('+k.name+(c?', capo '+c:'')+')':''))+'.pdf');toast('PDF wordt gedownload')}
+function toggleNotes(){st.notes=!st.notes;saveSt();render();toast(st.notes?'Notities en momenten zichtbaar':'Notities en momenten verborgen')}
 function toggleGuitar(){st.guitar=!st.guitar;saveSt();render();toast(st.guitar?'Gitaarmodus aan: capo en grepen per nummer':'Gitaarmodus uit')}
 function pdfSet(){const rows=[];if(st.notes)for(const m of data.lead||[])rows.push({moment:m});for(const it of data.items){rows.push(pdfItem(it));if(st.notes)for(const m of it.after||[])rows.push({moment:m})}
  download(makePdf(rows,data.cover?{name:data.name,date:data.date}:null),safe((data.date?data.date+' ':'')+data.name)+'.pdf');toast('PDF wordt gedownload')}
@@ -657,6 +662,7 @@ $('#app').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
  else if(it&&(b.id==='up'||b.id==='dn')){setPers(it,pers(it)+(b.id==='up'?1:-1));render()}
  else if(it&&b.id==='rst'){setPers(it,0);render()}
  else if(b.id==='gtr')toggleGuitar();
+ else if(b.id==='ntg')toggleNotes();
  else if(it&&(b.id==='cup'||b.id==='cdn')){setCapo(it,capoOf(it)+(b.id==='cup'?1:-1));render()}
  else if(it&&b.id==='cauto'){delete st.capo[tkey(it)];saveSt();render()}
  else if(b.id==='chd'){st.chords=!st.chords;saveSt();render()}

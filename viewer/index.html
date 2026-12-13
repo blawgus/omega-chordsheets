@@ -119,6 +119,7 @@ main{max-width:760px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)
 .songs li.mo{display:flex;align-items:center;gap:12px;min-height:46px;padding:4px 8px 4px 10px;color:var(--mute);border-top:1px solid var(--line)}
 .songs li.mo:first-child{border-top:0}
 .songs li.mo b{font-weight:500;font-style:italic}
+.songs li.mo .mon{font-size:13px;line-height:1.4;margin-top:3px;white-space:normal}.songs li.mo .mon p{margin:0}.songs li.mo .mon p.ng{height:.5em}.songs li.mo .mon b{font-style:normal;font-weight:700}
 .pn{margin:8px 0 calc(16px + env(safe-area-inset-bottom));border-radius:12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px;padding:8px max(10px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:var(--panel);border-top:1px solid var(--line)}
 .pn a,.pn span.off{flex:1;display:flex;align-items:center;gap:4px;min-height:46px;padding:0 6px;border-radius:10px;overflow:hidden;font-size:14px}
 .pn a:active{background:var(--panel2)}
@@ -385,8 +386,10 @@ function coverPages(sl,items){
   y+=2.4;page.ops.push({k:'rect',x:MX,y,w:CW,h:0.4,c:'#141414'})};
  np();let num=0;
  items.forEach(it=>{
-  if(it.moment){const mo=it.moment,rh=9;if(y+rh>BOT-2)np();const ty=y+6,o=page.ops;
-   o.push({x:MX+10,y:ty,s:11,i:1,c:'#666666',str:clean(mo.title||'Moment')+(mo.play==='stil'?'  -  niet spelen':'  -  pad')},{x:MX+126,y:ty,s:11,c:'#666666',str:mo.key||'-'});
+  if(it.moment){const mo=it.moment,pl=playOf(mo);let nt=clean(String(mo.note||'').replace(/^\s*>\s?/gm,'').split('\n').map(x=>x.trim()).filter(Boolean).join('  ·  '));
+   while(nt.length>3&&tw(nt,9,0)>CW-12)nt=nt.slice(0,-2).trim()+'…';const rh=nt?13:9;if(y+rh>BOT-2)np();const ty=y+6,o=page.ops;
+   o.push({x:MX+10,y:ty,s:11,i:1,c:'#666666',str:clean(mo.title||'Moment')+(pl?'  -  '+clean(pl):'')},{x:MX+126,y:ty,s:11,c:'#666666',str:mo.key||'-'});
+   if(nt)o.push({x:MX+10,y:ty+4.8,s:9,c:'#666666',str:nt});
    y+=rh;o.push({k:'rect',x:MX,y,w:CW,h:0.2,c:'#d6d6d6'});return}
   const i=num++;const m=metaOf(it.song),cp=+m.x_capo||0,k=keyOf(m,it.semi+cp),rh=m.subtitle||cp?13:10;
   if(y+rh>BOT-2)np();
@@ -401,14 +404,17 @@ function coverPages(sl,items){
  for(const p of pages)footer(p,{meta:{}});
  return pages;
 }
-/* een setlist als rijen: nummers (met hun notities) en momenten (gebed, preek). Een moment komt als blok onder het nummer ervoor. */
-const momentHead=m=>String(m.title||'Moment').toUpperCase()+(m.key?' · '+m.key:'')+(m.play==='stil'?' · NIET SPELEN':' · PAD');
-function setRows(sl){const out=[],lead=[];let last=null;
+/* een setlist als rijen: nummers (met hun oude notities) en momenten (gebed, preek). Een moment komt niet in het blad van een nummer: dat zet de gebruiker er zelf in, met een > regel. */
+/* wat er bij een moment gespeeld wordt: vrije tekst; oude bestanden hebben 'pad' of 'stil' */
+const playOf=m=>{const p=String((m&&m.play)||'').trim();return p==='stil'?'Niet spelen':p==='pad'?'Pad':p};
+const playSilent=m=>/^(stil|niet)/i.test(playOf(m));
+const momentHead=m=>String(m.title||'Moment').toUpperCase()+(m.key?' · '+m.key:'')+(playOf(m)?' · '+playOf(m).toUpperCase():'');
+function setRows(sl){const out=[];
  for(const it of sl.items){
-  if(it.kind==='m'){const blk={head:(last?'DAARNA: ':'VOORAF: ')+momentHead(it),text:it.note||''};if(last)last.extra.push(blk);else lead.push(blk);out.push({moment:it,uid:it.uid});continue}
+  if(it.kind==='m'){out.push({moment:it,uid:it.uid});continue}
   const s=lib.songs.find(x=>x.id===it.song);if(!s)continue;
-  const row={song:s,semi:it.semi??s.semi??0,uid:it.uid,extra:[...lead.splice(0)]};if(it.note&&it.note.trim())row.extra.push({head:'NOTITIES',text:it.note});
-  out.push(row);last=row}
+  const row={song:s,semi:it.semi??s.semi??0,uid:it.uid,extra:[]};if(it.note&&it.note.trim())row.extra.push({head:'NOTITIES',text:it.note});
+  out.push(row)}
  return out}
 const setItems=setRows;
 function setlistPages(sl){const items=setRows(sl),songs=items.filter(x=>x.song);if(!songs.length)return[];const pages=sl.cover?coverPages(sl,items):[];for(const it of songs)pages.push(...fit(it.song,it.semi,it.extra).pages);return pages}
@@ -509,7 +515,7 @@ async function fetchSet(id){
   if(loadingId!==id)return;
   /* nummers met hun notities; momenten (gebed, preek) hangen aan het nummer ervoor (after) of staan vooraan (lead) */
   const out=[],lead=[];let last=null;
-  for(const i of items){if(i.kind==='m'){const m={title:i.title||'Moment',key:i.key||'',play:i.play==='stil'?'stil':'pad',note:i.note||''};(last?last.after:lead).push(m);continue}
+  for(const i of items){if(i.kind==='m'){const m={title:i.title||'Moment',key:i.key||'',play:String(i.play||'').trim(),note:i.note||''};(last?last.after:lead).push(m);continue}
    if(!songs.has(i.song))continue;last={cid:i.song,semi:i.semi||0,note:i.note||'',after:[],song:{...songs.get(i.song),id:i.song}};out.push(last)}
   data={id,name:sl.name||'Setlist',date:sl.date||'',cover:!!sl.cover,footer:sl.footer??'Omega Kerk',lead,items:out};
   stale=false;err='';cacheSet(id,data);
@@ -533,16 +539,14 @@ function setCapo(it,v){v=Math.max(0,Math.min(9,v));if(v===bestCapo(soundKey(it))
 /* een kopie van het nummer met x_capo, zodat de PDF "Capo 3 (G-vorm)" en de klinkende toonsoort toont */
 const pdfItem=it=>{const c=capoOf(it);return{song:{...it.song,text:c?'{x_capo: '+c+'}\n'+it.song.text:it.song.text,noNotes:!st.notes},semi:shapeSemi(it),extra:noteBlocks(it)}};
 /* notities als blokken (dezelfde vorm als in de PDF van de editor) */
-function noteBlocks(it){if(!st.notes||!it)return[];const b=[],i=data.items.indexOf(it);
- if(i===0)for(const m of data.lead||[])b.push({head:'VOORAF: '+momentHead(m),text:m.note});
- if(it.note&&it.note.trim())b.push({head:'NOTITIES',text:it.note});
- for(const m of it.after||[])b.push({head:'DAARNA: '+momentHead(m),text:m.note});return b}
+function noteBlocks(it){if(!st.notes||!it)return[];const b=[];
+ if(it.note&&it.note.trim())b.push({head:'NOTITIES',text:it.note});return b}
 const hasNotes=()=>!!data&&((data.lead||[]).length>0||data.items.some(it=>(it.note&&it.note.trim())||(it.after||[]).length||hasSheetNotes(it.song.text)));
 /* notitietekst: "Label:" vet, akkoorden tussen haken getransponeerd en vet (zoals in de PDF) */
 const noteEsc=(t,n,flat)=>esc(t).replace(/\[([^\]]+)\]/g,(a,c)=>isChord(c)?'<b>'+esc(trChord(c,n||0,flat))+'</b>':c);
 function noteBody(text,n,flat){return String(text||'').replace(/\r/g,'').split('\n').map(l=>{l=l.trim();if(!l)return'<p class="ng"></p>';const m=l.match(/^([^:.?!]{1,60}):(?:\s+(.*))?$/);return`<p>${m?`<b>${noteEsc(m[1],n,flat)}:</b> ${noteEsc(m[2]||'',n,flat)}`:noteEsc(l,n,flat)}</p>`}).join('')}
 function noteHTML(blk,n,flat){return`<div class="nt"><h3>${esc(blk.head)}</h3>${noteBody(blk.text,n,flat)}</div>`}
-const moRow=m=>`<li class="mo"><span class="num">·</span><span class="t"><b>${esc(m.title)}</b><small>${m.play==='stil'?'niet spelen':'pad'}${m.key?' · '+esc(m.key):''}</small></span></li>`;
+const moRow=m=>`<li class="mo"><span class="num">·</span><span class="t"><b>${esc(m.title)}</b><small>${esc([playOf(m),m.key].filter(Boolean).join(' · '))}</small>${String(m.note||'').trim()?`<div class="mon">${noteBody(m.note,0,false)}</div>`:''}</span></li>`;
 const titleOfDoc=s=>(parse(s.text).meta.title||s.title||'Zonder titel').trim();
 
 /* ===== iPhone: een app op het beginscherm heeft eigen opslag, los van Safari =====

@@ -554,7 +554,7 @@ function coverPages(sl,items){
  for(const p of pages)footer(p,{meta:{}});
  return pages;
 }
-/* een setlist als rijen: nummers (met hun oude notities) en momenten (gebed, preek). Een moment komt niet in het blad van een nummer: dat zet de gebruiker er zelf in, met een > regel. */
+/* een setlist als rijen: nummers en momenten (gebed, preek). Een moment komt niet in het blad van een nummer: dat zet de gebruiker er zelf in, met een > regel. */
 /* wat er bij een moment gespeeld wordt: vrije tekst; oude bestanden hebben 'pad' of 'stil' */
 const playOf=m=>{const p=String((m&&m.play)||'').trim();return p==='stil'?'Niet spelen':p==='pad'?'Pad':p};
 const playSilent=m=>/^(stil|niet)/i.test(playOf(m));
@@ -563,8 +563,7 @@ function setRows(sl){const out=[];
  for(const it of sl.items){
   if(it.kind==='m'){out.push({moment:it,uid:it.uid});continue}
   const s=lib.songs.find(x=>x.id===it.song);if(!s)continue;
-  const row={song:s,semi:it.semi??s.semi??0,uid:it.uid,extra:[]};if(it.note&&it.note.trim())row.extra.push({head:'NOTITIES',text:it.note});
-  out.push(row)}
+  out.push({song:s,semi:it.semi??s.semi??0,uid:it.uid})}
  return out}
 const setItems=setRows;
 function setlistPages(sl){const items=setRows(sl),songs=items.filter(x=>x.song);if(!songs.length)return[];const pages=sl.cover?coverPages(sl,items):[];for(const it of songs)pages.push(...fit(it.song,it.semi,it.extra).pages);return pages}
@@ -959,7 +958,6 @@ document.getElementById('app').innerHTML=`<div class="app">
    <label class="w2">CCLI<input type="text" data-m="ccli" placeholder="Nummer"></label>
   </div>
  </details>
- <details class="meta" id="inotes" hidden><summary>${ic('chev')}Oude notitie voor deze setlist</summary><div class="nbox"><p class="hint">Notities schrijf je nu in het blad zelf, met <code>&gt;</code> aan het begin van de regel. Deze oude notitie staat nog onderaan het blad, alleen in deze setlist.</p><textarea id="inote" spellcheck="false" aria-label="Oude notitie voor deze setlist"></textarea><div class="drow" style="margin-top:8px"><button class="btn sm" id="inmove" type="button">In het blad zetten</button></div></div></details>
  <div class="hintbar" id="keyhint" hidden></div>
  <div class="tools"><button class="btn sm" id="secbtn" title="Sectiekop invoegen">${ic('plus')}Sectie</button><button class="btn sm" id="notebtn" title="Notitie invoegen: een regel die begint met &gt; (Ctrl+M)">${ic('plus')}Notitie</button><span class="chips" id="chips"></span></div>
  <textarea id="txt" spellcheck="false" aria-label="Tekst en akkoorden" placeholder="Plak hier akkoorden met tekst, bijvoorbeeld van Ultimate Guitar of SongSelect.&#10;Akkoorden boven de tekst komen vanzelf boven het juiste woord."></textarea>
@@ -1122,10 +1120,9 @@ function renderRows(){
    (()=>{let n=0;return sl.items.map(it=>{const grip=`<span class="grip" aria-hidden="true" title="Slepen om te verplaatsen">⋮⋮</span>`,x=`<button class="ib x" data-rm="${esc(it.uid)}" title="Uit setlist halen" aria-label="Uit setlist halen">${ic('x')}</button>`;
    if(it.kind==='m')return`<li class="it mom ${it.uid===slItem?'on':''}" data-uid="${esc(it.uid)}">${grip}<button class="row" data-item="${esc(it.uid)}"><span class="num">${ic(playSilent(it)?'pause':'wave')}</span><span class="t"><b>${esc(it.title||'Moment')}</b><small>${esc([playOf(it),(it.note||'').trim().split('\n')[0]].filter(Boolean).join(' · '))}</small></span>${it.key?`<span class="kb">${esc(it.key)}</span>`:''}</button>${x}</li>`;
    const s=lib.songs.find(y=>y.id===it.song);if(!s)return'';n++;const k=keyOf(metaOf(s),it.semi??s.semi??0);
-   return`<li class="it ${it.uid===slItem?'on':''}" data-uid="${esc(it.uid)}">${grip}<button class="row" data-item="${esc(it.uid)}"><span class="num">${n}</span><span class="t"><b>${esc(titleOf(s))}</b><small>${it.note&&it.note.trim()?'<span class="sharetag">notities</span>'+(metaOf(s).subtitle?' · ':''):''}${esc(metaOf(s).subtitle||'')}</small></span>${k?`<span class="kb">${esc(k.name)}</span>`:''}</button>${x}</li>`}).join('')})()+(sl.items.length?'':'<li class="empty">Deze setlist is nog leeg. Voeg hieronder nummers toe, of sleep ze uit de bibliotheek naar de setlist in de zijbalk.</li>');
+   return`<li class="it ${it.uid===slItem?'on':''}" data-uid="${esc(it.uid)}">${grip}<button class="row" data-item="${esc(it.uid)}"><span class="num">${n}</span><span class="t"><b>${esc(titleOf(s))}</b><small>${esc(metaOf(s).subtitle||'')}</small></span>${k?`<span class="kb">${esc(k.name)}</span>`:''}</button>${x}</li>`}).join('')})()+(sl.items.length?'':'<li class="empty">Deze setlist is nog leeg. Voeg hieronder nummers toe, of sleep ze uit de bibliotheek naar de setlist in de zijbalk.</li>');
  }
 }
-let noteUid=null;
 function renderEditor(){
  const E=$('#editor'),s=song(),sl=setl(),ov=view==='set'&&sl&&!slItem,mo=curMoment(),it=curItem();
  if(edId&&(!s||ov||edId!==s.id))hcommit();
@@ -1134,7 +1131,6 @@ function renderEditor(){
   const set=(id,v)=>{const el=$(id);if(el!==document.activeElement)el.value=v};
   const ks=$('#mkey');const o=KEYOPTS.slice();if(mo.key&&!o.includes(mo.key))o.push(mo.key);ks.innerHTML=o.map(x=>`<option value="${esc(x)}">${x?esc(x):'Geen'}</option>`).join('');ks.value=mo.key||'';
   set('#mname',mo.title||'');set('#mnote',mo.note||'');set('#mplay',playOf(mo));return}
- const ni=$('#inotes');ni.hidden=!(it&&s&&((it.note||'').trim()||ni.contains(document.activeElement)));if(it&&s){if(noteUid!==it.uid){noteUid=it.uid;ni.open=!!(it.note&&it.note.trim())}const n=$('#inote');if(n!==document.activeElement)n.value=it.note||''}
  if(!s||ov){E.classList.add('none');edId=null;
   $('#eempty').innerHTML=ov?`<div>${ic('list')}<h3>${esc(sl.name||'Setlist')}</h3><p>Rechts zie je de hele setlist zoals de PDF wordt. Klik op een nummer om het te bewerken of de toonsoort voor deze setlist te kiezen.</p></div>`:`<div>${ic('music')}<h3>Geen nummer gekozen</h3><p>Kies links een nummer, of maak een nieuw nummer met <kbd>Ctrl</kbd> + <kbd>N</kbd>.</p></div>`;return}
  E.classList.remove('none');const t=$('#txt');
@@ -1159,7 +1155,6 @@ function renderChips(m,g){
  const cs=k.minor?[n(0)+'m',n(3),n(5)+'m',n(7)+'m',n(7),n(8),n(10)]:[n(0),n(2)+'m',n(4)+'m',n(5),n(7),n(9)+'m',n(0)+'/'+n(4),n(7)+'/'+n(11)];
  C.innerHTML=`<span class="lbl">Akkoord:</span>`+cs.map(c=>`<button class="chip" data-chord="${esc(c)}" title="[${esc(c)}] invoegen op de cursor">${esc(c)}</button>`).join('');
 }
-const itemExtra=()=>{const sl=setl();if(!sl||!slItem)return null;const r=setRows(sl).find(x=>x.uid===slItem);return r&&r.extra&&r.extra.length?r.extra:null};
 const momentSong=m=>({id:'moment',cols:1,fs:null,text:'{title: '+String(m.title||'Moment').replace(/[{}]/g,'')+'}\n'+(playOf(m)?'{subtitle: '+playOf(m).replace(/[{}]/g,'')+'}\n':'')+(m.key?'{key: '+m.key+'}\n':'')+(String(m.note||'').trim()?'\n'+noteLines(m.note)+'\n':'')});
 function renderPrev(){
  const P=$('#pages'),M=$('#msg'),sl=setl(),ov=view==='set'&&sl&&!slItem,mo=curMoment();M.className='msg';M.textContent='';
@@ -1169,7 +1164,7 @@ function renderPrev(){
   P.innerHTML=pages.length?pages.map(svgPage).join(''):'<p class="empty">Voeg nummers toe om de setlist hier te zien.</p>';$('#pdf').disabled=$('#print').disabled=!nSongs(sl);return}
  const s=song();$('#pdf').disabled=$('#print').disabled=!s;
  if(!s){P.innerHTML='<p class="empty">Kies of maak een nummer.</p>';return}
- const semi=curSemi(),L=fit(s,semi,itemExtra()),k0=keyOf(metaOf(s),semi),kw=keyOf(metaOf(s),0),ks=$('#key');
+ const semi=curSemi(),L=fit(s,semi),k0=keyOf(metaOf(s),semi),kw=keyOf(metaOf(s),0),ks=$('#key');
  if(k0){ks.disabled=false;ks.innerHTML=(k0.minor?MIN:MAJ).map((k,i)=>`<option value="${i}"${i===k0.i?' selected':''}>${k}</option>`).join('')}
  else{ks.disabled=true;ks.innerHTML=`<option>${semi%12?(semi>0?'+':'')+semi:'?'}</option>`}
  const r=$('#reset');r.hidden=!(semi%12);if(semi%12){r.innerHTML=ic('undo')+(kw?esc(kw.name):'0');r.title='Terug naar de originele toonsoort'+(kw?' ('+kw.name+')':'')}
@@ -1214,7 +1209,7 @@ function deleteSetlist(id){
 function dupSetlist(id){const sl=lib.setlists.find(x=>x.id===id);if(!sl)return;const nid=uid();lib.setlists.push({id:nid,name:(sl.name||'Setlist')+' (kopie)',date:'',cover:!!sl.cover,items:sl.items.map(i=>({...i,uid:uid()}))});markSet(nid);openSet(nid);toast('Kopie van de setlist gemaakt')}
 function songPdf(s,semi,extra){const k=keyOf(metaOf(s),semi);return{blob:makePdf([{song:s,semi,extra}]),name:safe(titleOf(s)+(k?' ('+k.name+')':''))+'.pdf'}}
 function setPdf(sl){const items=setRows(sl);if(!items.some(x=>x.song))return null;return{blob:makePdf(items,sl.cover?sl:null),name:safe((sl.date?sl.date+' ':'')+(sl.name||'Setlist'))+'.pdf'}}
-function currentPdf(){const sl=setl();if(view==='set'&&sl&&!slItem)return setPdf(sl);const s=song();return s?songPdf(s,curSemi(),itemExtra()):null}
+function currentPdf(){const sl=setl();if(view==='set'&&sl&&!slItem)return setPdf(sl);const s=song();return s?songPdf(s,curSemi()):null}
 function exportPdf(){const x=currentPdf();if(x)savePdf(x.blob,x.name)}
 function printPdf(){const x=currentPdf();if(x)openBlob(x.blob,x.name)}
 function transpose(d){const s=song();if(!s||(view==='set'&&!slItem))return;chg(()=>setSemi((curSemi()+d)%12))}
@@ -1326,11 +1321,7 @@ $('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)
 
 /* notities per setlist-item en momenten */
 let tnT;
-$('#inote').addEventListener('input',e=>{const it=curItem();if(!it)return;it.note=e.target.value;markSet(slId);clearTimeout(tnT);tnT=setTimeout(()=>{renderPrev();renderRows()},300)});
 /* oude setlist-notitie naar het einde van het blad (geldt dan voor het nummer in elke setlist) */
-$('#inmove').addEventListener('click',()=>{const it=curItem(),sl=setl();if(!it||!sl||!(it.note||'').trim())return;const old=it.note;
- editText(v=>{const t=v.replace(/\s+$/,'');return{text:t+'\n\n'+noteLines(old)+'\n'}});it.note='';markSet(sl.id);$('#inote').blur();renderEditor();renderRows();renderPrev();
- toast('Notitie staat nu onderaan in het blad',{label:'Ongedaan maken',fn:()=>{undo();it.note=old;markSet(sl.id);renderAll()}},{undo:true})});
 $('#mform').addEventListener('input',e=>{const it=curMoment(),t=e.target;if(!it)return;if(t.id==='mname'){it.title=t.value;$('#mtitle').textContent=t.value||'Moment'}else if(t.id==='mnote')it.note=t.value;else if(t.id==='mplay')it.play=t.value;else return;
  markSet(slId);clearTimeout(tnT);tnT=setTimeout(()=>{renderRows();renderPrev()},300)});
 $('#mform').addEventListener('change',e=>{const it=curMoment(),t=e.target;if(!it)return;if(t.id==='mkey')it.key=t.value;else return;markSet(slId);renderRows();renderPrev()});

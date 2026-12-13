@@ -115,7 +115,6 @@ main{max-width:760px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)
 .nt p{margin:.12em 0}
 .nt p.ng{height:.45em}
 .nt.nti{margin:.5em 0 .6em}
-.nt .ntk{color:var(--faint);font-size:.9em;margin-top:.4em}
 .songs li.mo{display:flex;align-items:center;gap:12px;min-height:46px;padding:4px 8px 4px 10px;color:var(--mute);border-top:1px solid var(--line)}
 .songs li.mo:first-child{border-top:0}
 .songs li.mo b{font-weight:500;font-style:italic}
@@ -404,7 +403,7 @@ function coverPages(sl,items){
  for(const p of pages)footer(p,{meta:{}});
  return pages;
 }
-/* een setlist als rijen: nummers (met hun oude notities) en momenten (gebed, preek). Een moment komt niet in het blad van een nummer: dat zet de gebruiker er zelf in, met een > regel. */
+/* een setlist als rijen: nummers en momenten (gebed, preek). Een moment komt niet in het blad van een nummer: dat zet de gebruiker er zelf in, met een > regel. */
 /* wat er bij een moment gespeeld wordt: vrije tekst; oude bestanden hebben 'pad' of 'stil' */
 const playOf=m=>{const p=String((m&&m.play)||'').trim();return p==='stil'?'Niet spelen':p==='pad'?'Pad':p};
 const playSilent=m=>/^(stil|niet)/i.test(playOf(m));
@@ -413,8 +412,7 @@ function setRows(sl){const out=[];
  for(const it of sl.items){
   if(it.kind==='m'){out.push({moment:it,uid:it.uid});continue}
   const s=lib.songs.find(x=>x.id===it.song);if(!s)continue;
-  const row={song:s,semi:it.semi??s.semi??0,uid:it.uid,extra:[]};if(it.note&&it.note.trim())row.extra.push({head:'NOTITIES',text:it.note});
-  out.push(row)}
+  out.push({song:s,semi:it.semi??s.semi??0,uid:it.uid})}
  return out}
 const setItems=setRows;
 function setlistPages(sl){const items=setRows(sl),songs=items.filter(x=>x.song);if(!songs.length)return[];const pages=sl.cover?coverPages(sl,items):[];for(const it of songs)pages.push(...fit(it.song,it.semi,it.extra).pages);return pages}
@@ -516,7 +514,7 @@ async function fetchSet(id){
   /* nummers met hun notities; momenten (gebed, preek) hangen aan het nummer ervoor (after) of staan vooraan (lead) */
   const out=[],lead=[];let last=null;
   for(const i of items){if(i.kind==='m'){const m={title:i.title||'Moment',key:i.key||'',play:String(i.play||'').trim(),note:i.note||''};(last?last.after:lead).push(m);continue}
-   if(!songs.has(i.song))continue;last={cid:i.song,semi:i.semi||0,note:i.note||'',after:[],song:{...songs.get(i.song),id:i.song}};out.push(last)}
+   if(!songs.has(i.song))continue;last={cid:i.song,semi:i.semi||0,after:[],song:{...songs.get(i.song),id:i.song}};out.push(last)}
   data={id,name:sl.name||'Setlist',date:sl.date||'',cover:!!sl.cover,footer:sl.footer??'Omega Kerk',lead,items:out};
   stale=false;err='';cacheSet(id,data);
   st.recent=[{id,name:data.name,date:data.date},...st.recent.filter(x=>x.id!==id)].slice(0,15);saveSt();
@@ -537,15 +535,11 @@ const capoOf=it=>st.guitar?(st.capo[tkey(it)]??bestCapo(soundKey(it))):0;
 const shapeSemi=it=>eff(it)-capoOf(it);
 function setCapo(it,v){v=Math.max(0,Math.min(9,v));if(v===bestCapo(soundKey(it)))delete st.capo[tkey(it)];else st.capo[tkey(it)]=v;saveSt()}
 /* een kopie van het nummer met x_capo, zodat de PDF "Capo 3 (G-vorm)" en de klinkende toonsoort toont */
-const pdfItem=it=>{const c=capoOf(it);return{song:{...it.song,text:c?'{x_capo: '+c+'}\n'+it.song.text:it.song.text,noNotes:!st.notes},semi:shapeSemi(it),extra:noteBlocks(it)}};
-/* notities als blokken (dezelfde vorm als in de PDF van de editor) */
-function noteBlocks(it){if(!st.notes||!it)return[];const b=[];
- if(it.note&&it.note.trim())b.push({head:'NOTITIES',text:it.note});return b}
-const hasNotes=()=>!!data&&((data.lead||[]).length>0||data.items.some(it=>(it.note&&it.note.trim())||(it.after||[]).length||hasSheetNotes(it.song.text)));
+const pdfItem=it=>{const c=capoOf(it);return{song:{...it.song,text:c?'{x_capo: '+c+'}\n'+it.song.text:it.song.text,noNotes:!st.notes},semi:shapeSemi(it)}};
+const hasNotes=()=>!!data&&((data.lead||[]).length>0||data.items.some(it=>(it.after||[]).length||hasSheetNotes(it.song.text)));
 /* notitietekst: "Label:" vet, akkoorden tussen haken getransponeerd en vet (zoals in de PDF) */
 const noteEsc=(t,n,flat)=>esc(t).replace(/\[([^\]]+)\]/g,(a,c)=>isChord(c)?'<b>'+esc(trChord(c,n||0,flat))+'</b>':c);
 function noteBody(text,n,flat){return String(text||'').replace(/\r/g,'').split('\n').map(l=>{l=l.trim();if(!l)return'<p class="ng"></p>';const m=l.match(/^([^:.?!]{1,60}):(?:\s+(.*))?$/);return`<p>${m?`<b>${noteEsc(m[1],n,flat)}:</b> ${noteEsc(m[2]||'',n,flat)}`:noteEsc(l,n,flat)}</p>`}).join('')}
-function noteHTML(blk,n,flat){return`<div class="nt"><h3>${esc(blk.head)}</h3>${noteBody(blk.text,n,flat)}</div>`}
 const moRow=m=>`<li class="mo"><span class="num">·</span><span class="t"><b>${esc(m.title)}</b><small>${esc([playOf(m),m.key].filter(Boolean).join(' · '))}</small>${String(m.note||'').trim()?`<div class="mon">${noteBody(m.note,0,false)}</div>`:''}</span></li>`;
 const titleOfDoc=s=>(parse(s.text).meta.title||s.title||'Zonder titel').trim();
 
@@ -632,8 +626,6 @@ function songHTML(){
   <p class="mt">${[snd?'Toonsoort <b>'+esc(snd.name)+'</b>':'',cp?'<span class="cbadge">Capo '+cp+(k?' · '+esc(k.name)+'-vorm':'')+'</span>':'',P.meta.tempo?'BPM '+esc(P.meta.tempo):'',P.meta.time?'Maat '+esc(P.meta.time):''].filter(Boolean).join(' · ')}</p>`;
  for(const sec of P.secs){b+='<section>'+(sec.name?`<h2>${esc(sec.name)}</h2>`:'');for(const L of sec.lines)b+=lineHTML(L,n,flat);b+='</section>'}
  const copy=[P.meta.copyright,P.meta.ccli?'CCLI '+P.meta.ccli:''].filter(Boolean).join(' · ');
- const nb=noteBlocks(it);
- if(nb.length){b+=nb.map(x=>noteHTML(x,n,flat)).join('');if(eff(it)!==it.semi||cp)b+='<p class="nt ntk" style="border:0;background:none;padding:0">Akkoorden zonder haken in de notities staan in de toonsoort van de band.</p>'}
  b+=(copy?`<p class="cp">${esc(copy)}</p>`:'')+'</article>';
  const pv=data.items[cur-1],nx=data.items[cur+1];
  const nav=`<nav class="pn">${pv?`<a href="#${esc(data.id)}/${cur}">${ic('back')}<span>${esc(titleOfDoc(pv.song))}</span></a>`:'<span class="off"></span>'}<span class="pos">${cur+1} / ${data.items.length}</span>${nx?`<a class="nx" href="#${esc(data.id)}/${cur+2}"><span>${esc(titleOfDoc(nx.song))}</span>${ic('chev')}</a>`:'<span class="off"></span>'}</nav>`;

@@ -345,7 +345,7 @@ function mergeOver(lines){
  const out=[];
  for(let i=0;i<lines.length;i++){
   const a=lines[i].replace(/\t/g,'    '),b=lines[i+1];
-  if(isChordLine(a)&&b!==undefined&&b.trim()&&!isChordLine(b)&&!/^\s*[\[{]/.test(b)&&!HEAD.test(b.trim())&&!b.includes('[')){
+  if(isChordLine(a)&&b!==undefined&&b.trim()&&!isChordLine(b)&&!/^\s*[\[{>]/.test(b)&&!HEAD.test(b.trim())&&!b.includes('[')){
    let ly=b.replace(/\t/g,'    ').replace(/\s+$/,'');const mk=[];let m;const re=/\S+/g;
    while((m=re.exec(a)))if(isChord(m[0]))mk.push([m.index,m[0]]);
    for(let k=mk.length-1;k>=0;k--){const[p,c]=mk[k];if(ly.length<p)ly=ly.padEnd(p,' ');ly=ly.slice(0,p)+'['+c+']'+ly.slice(p)}
@@ -357,15 +357,19 @@ function mergeOver(lines){
 function parse(text){
  const meta={},secs=[];let sec={name:'',lines:[]};secs.push(sec);
  const newSec=n=>{sec={name:n,lines:[]};secs.push(sec)};
+ /* notitie: regels die met > beginnen (of {note: ...}); regels direct onder elkaar worden één blok */
+ const addNote=v=>{const L=sec.lines[sec.lines.length-1];if(L&&L.t==='nt')L.text+='\n'+v;else sec.lines.push({t:'nt',text:v})};
  for(const raw of mergeOver(String(text).replace(/\r/g,'').split('\n'))){
   const l=raw.replace(/\s+$/,''),t=l.trim();
   let m=t.match(/^\{\s*([\w_-]+)\s*(?::\s*(.*?))?\s*\}$/);
-  if(m){const al={t:'title',st:'subtitle',artist:'subtitle',c:'comment',ci:'comment',bpm:'tempo',soc:'start_of_chorus',sov:'start_of_verse',sob:'start_of_bridge'};
+  if(m){const al={t:'title',st:'subtitle',artist:'subtitle',c:'comment',ci:'comment',bpm:'tempo',soc:'start_of_chorus',sov:'start_of_verse',sob:'start_of_bridge',n:'note',notitie:'note'};
    const k=al[m[1].toLowerCase()]||m[1].toLowerCase(),v=m[2]||'';
    if(k==='comment')sec.lines.push({t:'cm',text:v});
+   else if(k==='note')addNote(v);
    else if(k.startsWith('start_of_'))newSec(v||{start_of_chorus:'Refrein',start_of_verse:'Couplet',start_of_bridge:'Bridge'}[k]||k.slice(9));
    else if(!k.startsWith('end_of_'))meta[k]=v;
    continue}
+  if(t[0]==='>'){addNote(t.slice(1).trim());continue}
   if(!t){sec.lines.push({t:'gap'});continue}
   m=t.match(/^\[([^\]]+)\]$/);
   if((m&&!isChord(m[1]))||(!t.includes('[')&&HEAD.test(t)&&!isChordLine(t))){newSec((m?m[1]:t).replace(/:$/,''));continue}
@@ -379,6 +383,7 @@ function parse(text){
  return{meta,secs:secs.filter(s=>s.name||s.lines.length)};
 }
 const metaOf=s=>parse(s.text).meta;
+const hasSheetNotes=text=>parse(text).secs.some(s=>s.lines.some(L=>L.t==='nt'));
 const titleOf=s=>(metaOf(s).title||'Zonder titel').trim();
 
 /* ===== toonsoort raden uit de akkoorden ===== */
@@ -420,6 +425,7 @@ function rowsFor(L,w,fs,n,flat){
  const ch=fs*PT*1.15,ly=fs*PT*1.32,gap=fs*PT*0.55;
  if(L.t==='gap')return[{h:fs*PT*0.7,ops:[]}];
  if(L.t==='cm')return[{h:ly*1.05,ops:[{x:0,dy:ly*0.8,s:fs*0.92,i:1,c:'#555555',str:L.text}]}];
+ if(L.t==='nt'){const pad=fs*PT*0.3;return noteBar([{h:pad,ops:[]},...noteRows({text:L.text},w,fs,n,flat),{h:pad,ops:[]}])}
  if(L.t==='ch'){
   const tk=L.raw.replace(/\|/g,' | ').trim().split(/\s+/).map(x=>isChord(x.replace(/,$/,''))?trChord(x,n,flat):x);
   const rows=[];let ops=[],x=0;const sp=tw('   ',fs,1);
@@ -449,21 +455,27 @@ function rowsFor(L,w,fs,n,flat){
  return rows.map(o=>{const any=hasCh&&o.some(p=>p.k==='c');
   return{h:(any?ch:0)+ly,ops:o.filter(p=>p.str.trim()).map(p=>p.k==='c'?{x:p.x,dy:ch*0.95,s:fs,b:1,str:p.str}:{x:p.x,dy:(any?ch:0)+ly*0.78,s:fs,str:p.str})}});
 }
-/* notities (per setlist): kop + tekst, regels met "Label: tekst" krijgen een vet label */
-function noteRows(b,w,fs){
- const s=fs*0.92,lh=s*PT*1.32,sp=tw(' ',s,0),rows=[{h:(s+0.6)*PT*1.5,ops:[{x:0,dy:(s+0.6)*PT*1.05,s:s+0.6,b:1,str:clean(b.head||'')}]}];
+/* notities (in het blad met > of per setlist): kop (mag leeg) + tekst, regels met "Label: tekst" krijgen een vet label.
+   Akkoorden tussen haken, zoals [Am], worden getransponeerd en vet. */
+const noteChords=(t,n,flat)=>t.replace(/\[([^\]]+)\]/g,(a,c)=>isChord(c)?trChord(c,n||0,flat):c);
+function noteRows(b,w,fs,n,flat){
+ const s=fs*0.92,lh=s*PT*1.32,sp=tw(' ',s,0),rows=b.head?[{h:(s+0.6)*PT*1.5,ops:[{x:0,dy:(s+0.6)*PT*1.05,s:s+0.6,b:1,str:clean(b.head)}]}]:[];
  for(const raw of String(b.text||'').replace(/\r/g,'').split('\n')){
   const line=raw.trim();if(!line){rows.push({h:lh*0.45,ops:[]});continue}
   const m=line.match(/^([^:.?!]{1,60}):(?:\s+(.*))?$/),words=[];
-  const add=(t,bold)=>t.split(/\s+/).filter(Boolean).forEach(x=>words.push({t:x,b:bold}));
+  const add=(t,bold)=>t.split(/\s+/).filter(Boolean).forEach(x=>words.push(/\[[^\]]+\]/.test(x)?{t:noteChords(x,n,flat),b:1}:{t:x,b:bold}));
   if(m){add(m[1]+':',1);add(m[2]||'',0)}else add(line,0);
   let ops=[],x=0;const flush=()=>{rows.push({h:lh,ops});ops=[];x=0};
   for(const wd of words){const ww=tw(wd.t,s,wd.b);if(x>0&&x+ww>w)flush();const last=ops[ops.length-1];
    if(last&&last.b===wd.b&&x>0)last.str+=' '+wd.t;else ops.push({x,dy:lh*0.78,s,b:wd.b,str:wd.t});x+=ww+sp*(wd.b?1.6:1)}
   if(ops.length)flush()}
  return rows}
+const noteBar=rows=>rows.map(r=>({h:r.h,ops:[{k:'rect',x:-2.8,dy:0,w:0.9,h:r.h,c:'#FAB52D'},...r.ops]}));
 function layout(song,semi,fs,extra){
- const P=parse(song.text),ki=keyOf(P.meta,semi),flat=ki?ki.flat:false;
+ const P=parse(song.text);
+ /* noNotes: de viewer met "Notities verbergen" laat de notities in het blad weg */
+ if(song.noNotes)for(const sec of P.secs)sec.lines=sec.lines.filter(L=>L.t!=='nt');
+ const ki=keyOf(P.meta,semi),flat=ki?ki.flat:false;
  const cols=song.cols===1?1:2,cw=cols===1?PW-2*MX:(PW-2*MX-GUT)/2,pages=[];let page,col,y;
  const newPage=()=>{page={ops:[]};pages.push(page);header(page,P,ki,semi);col=0;y=TOP};
  const nextCol=()=>{if(col<cols-1){col++;y=TOP}else newPage()};
@@ -482,11 +494,11 @@ function layout(song,semi,fs,extra){
    const x0=MX+col*(cw+GUT);for(const o of r.ops)page.ops.push({...o,x:x0+o.x,y:y+o.dy});y+=r.h});
  }
  for(const b of extra||[]){
-  const rows=noteRows(b,cw,fs),total=rows.reduce((a,r)=>a+r.h,0);
+  const rows=noteBar(noteRows(b,cw,fs,semi,flat)),total=rows.reduce((a,r)=>a+r.h,0);
   if(y>TOP&&y+before+total>BOT&&total<=BOT-TOP)nextCol();
   if(y>TOP)y+=before;
   rows.forEach(r=>{if(y+r.h>BOT&&y>TOP)nextCol();const x0=MX+col*(cw+GUT);
-   page.ops.push({k:'rect',x:x0-2.8,y,w:0.9,h:r.h,c:'#FAB52D'});for(const o of r.ops)page.ops.push({...o,x:x0+o.x,y:y+o.dy});y+=r.h});
+   for(const o of r.ops)page.ops.push({...o,x:x0+o.x,y:y+o.dy});y+=r.h});
  }
  for(const p of pages)footer(p,P);
  return{pages,key:ki};
@@ -942,9 +954,9 @@ document.getElementById('app').innerHTML=`<div class="app">
    <label class="w2">CCLI<input type="text" data-m="ccli" placeholder="Nummer"></label>
   </div>
  </details>
- <details class="meta" id="inotes" hidden><summary>${ic('chev')}Notities voor deze setlist</summary><div class="nbox"><textarea id="inote" spellcheck="false" aria-label="Notities voor deze setlist" placeholder="Bijvoorbeeld de intro, de volgorde of hoe je naar het volgende nummer gaat. Komt onderaan het blad, alleen in deze setlist."></textarea></div></details>
+ <details class="meta" id="inotes" hidden><summary>${ic('chev')}Oude notitie voor deze setlist</summary><div class="nbox"><p class="hint">Notities schrijf je nu in het blad zelf, met <code>&gt;</code> aan het begin van de regel. Deze oude notitie staat nog onderaan het blad, alleen in deze setlist.</p><textarea id="inote" spellcheck="false" aria-label="Oude notitie voor deze setlist"></textarea><div class="drow" style="margin-top:8px"><button class="btn sm" id="inmove" type="button">In het blad zetten</button></div></div></details>
  <div class="hintbar" id="keyhint" hidden></div>
- <div class="tools"><button class="btn sm" id="secbtn" title="Sectiekop invoegen">${ic('plus')}Sectie</button><span class="chips" id="chips"></span></div>
+ <div class="tools"><button class="btn sm" id="secbtn" title="Sectiekop invoegen">${ic('plus')}Sectie</button><button class="btn sm" id="notebtn" title="Notitie invoegen: een regel die begint met &gt; (Ctrl+M)">${ic('plus')}Notitie</button><span class="chips" id="chips"></span></div>
  <textarea id="txt" spellcheck="false" aria-label="Tekst en akkoorden" placeholder="Plak hier akkoorden met tekst, bijvoorbeeld van Ultimate Guitar of SongSelect.&#10;Akkoorden boven de tekst komen vanzelf boven het juiste woord."></textarea>
  <div class="estate" id="eempty"></div>
  <div id="mform"><div class="eh"><div class="tt"><b id="mtitle">Moment</b><small>Geen nummer: gebed, spreken of preek. Alleen in deze setlist.</small></div><button class="ib" id="mmore" title="Meer acties" aria-label="Meer acties">${ic('more')}</button></div>
@@ -1036,6 +1048,22 @@ function editText(fn,typing){const s=song();if(!s)return;if(!typing)hcommit();co
 function insertAt(str){editText(v=>{const t=$('#txt'),a=t.selectionStart,b=t.selectionEnd;return{text:v.slice(0,a)+str+v.slice(b),caret:a+str.length}})}
 function insertSection(n){editText(v=>{const t=$('#txt'),a=t.selectionStart;let pos=v.indexOf('\n',a);if(a>0&&v[a-1]==='\n'&&(v[a]==='\n'||a===v.length))pos=a;if(pos<0)pos=v.length;
  const before=v.slice(0,pos),pre=!before?'':before.endsWith('\n\n')?'':before.endsWith('\n')?'\n':'\n\n',ins=pre+'['+n+']\n';return{text:before+ins+v.slice(pos),caret:pos+ins.length}})}
+/* notitie: een nieuwe regel "> " op de cursor (of de geselecteerde regels als notitie) */
+function insertNote(){editText(v=>{const t=$('#txt');let a=t.selectionStart,b=t.selectionEnd;
+ if(b>a){const s0=v.lastIndexOf('\n',a-1)+1,e0=v.indexOf('\n',b-(v[b-1]==='\n'?1:0)),e=e0<0?v.length:e0;
+  const blk=v.slice(s0,e).split('\n').map(l=>/^\s*>/.test(l)?l:'> '+l).join('\n');return{text:v.slice(0,s0)+blk+v.slice(e),caret:s0+blk.length}}
+ const ls=v.lastIndexOf('\n',a-1)+1,le=v.indexOf('\n',a),line=v.slice(ls,le<0?v.length:le);
+ if(!line.trim()){const ins='> ';return{text:v.slice(0,ls)+ins+v.slice(ls+line.length),caret:ls+ins.length}}
+ const pos=le<0?v.length:le,ins='\n> ';return{text:v.slice(0,pos)+ins+v.slice(pos),caret:pos+ins.length}})}
+const noteLines=txt=>String(txt).replace(/\r/g,'').replace(/^\s*\n/,'').replace(/\s+$/,'').split('\n').map(l=>l.trim()?'> '+l.trim():'>').join('\n');
+/* zet een notitieblok bovenaan het nummer (na de {gegevens}); een blok dat daar al staat wordt vervangen */
+function setTopNote(text,note){const L=text.replace(/\r/g,'').split('\n');let i=0;
+ while(i<L.length&&(/^\s*\{.*\}\s*$/.test(L[i])&&!/^\s*\{\s*(note|n|notitie)\s*:/i.test(L[i])))i++;
+ let k=i;while(k<L.length&&!L[k].trim())k++;let j=k;while(j<L.length&&/^\s*(>|\{\s*(note|n|notitie)\s*:)/i.test(L[j]))j++;
+ const blk=note.trim()?noteLines(note).split('\n'):[];
+ if(j>k){L.splice(k,j-k,...blk);if(!blk.length&&L[k]!==undefined&&!L[k].trim()&&k>0&&!L[k-1].trim())L.splice(k,1)}
+ else if(blk.length){const after=L[i]!==undefined&&L[i].trim()?['']:[];L.splice(i,0,...(i>0&&L[i-1].trim()?['']:[]),...blk,...after)}
+ return L.join('\n')}
 const DIRS={title:['title','t'],subtitle:['subtitle','st','artist'],key:['key'],tempo:['tempo','bpm'],time:['time'],ccli:['ccli']};
 function setDirective(text,k,v,keep){
  v=String(v).replace(/[{}\r\n]/g,'').trim();
@@ -1101,7 +1129,7 @@ function renderEditor(){
   const set=(id,v)=>{const el=$(id);if(el!==document.activeElement)el.value=v};
   const ks=$('#mkey');const o=KEYOPTS.slice();if(mo.key&&!o.includes(mo.key))o.push(mo.key);ks.innerHTML=o.map(x=>`<option value="${esc(x)}">${x?esc(x):'Geen'}</option>`).join('');ks.value=mo.key||'';
   set('#mname',mo.title||'');set('#mnote',mo.note||'');$('#mplay').value=mo.play==='stil'?'stil':'pad';return}
- const ni=$('#inotes');ni.hidden=!(it&&s);if(it&&s){if(noteUid!==it.uid){noteUid=it.uid;ni.open=!!(it.note&&it.note.trim())}const n=$('#inote');if(n!==document.activeElement)n.value=it.note||''}
+ const ni=$('#inotes');ni.hidden=!(it&&s&&((it.note||'').trim()||ni.contains(document.activeElement)));if(it&&s){if(noteUid!==it.uid){noteUid=it.uid;ni.open=!!(it.note&&it.note.trim())}const n=$('#inote');if(n!==document.activeElement)n.value=it.note||''}
  if(!s||ov){E.classList.add('none');edId=null;
   $('#eempty').innerHTML=ov?`<div>${ic('list')}<h3>${esc(sl.name||'Setlist')}</h3><p>Rechts zie je de hele setlist zoals de PDF wordt. Klik op een nummer om het te bewerken of de toonsoort voor deze setlist te kiezen.</p></div>`:`<div>${ic('music')}<h3>Geen nummer gekozen</h3><p>Kies links een nummer, of maak een nieuw nummer met <kbd>Ctrl</kbd> + <kbd>N</kbd>.</p></div>`;return}
  E.classList.remove('none');const t=$('#txt');
@@ -1287,12 +1315,17 @@ $('#guess').addEventListener('click',()=>{const s=song();if(!s)return;const g=gu
  toast(old&&old!==g.name?'Toonsoort aangepast van '+old+' naar '+g.name+(g.conf<0.75?' (niet zeker)':''):'Toonsoort: '+g.name+(g.conf<0.75?' (niet zeker, of '+g.alt+')':''),old&&old!==g.name?{label:'Ongedaan maken',fn:undo}:null)});
 $('#keyhint').addEventListener('click',e=>{const b=e.target.closest('[data-setkey]');if(b){const v=b.dataset.setkey;editText(t=>({text:setDirective(t,'key',v)}))}});
 $('#secbtn').addEventListener('click',e=>menuAt(e.currentTarget,['Intro','Couplet 1','Couplet 2','Couplet 3','Pre-chorus','Refrein','Bridge','Tussenspel','Instrumentaal','Outro','Tag'].map(n=>({label:'['+n+']',fn:()=>insertSection(n)}))));
+$('#notebtn').addEventListener('click',insertNote);
 $('#chips').addEventListener('mousedown',e=>{if(e.target.closest('.chip'))e.preventDefault()});
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)insertAt('['+b.dataset.chord+']')});
 
 /* notities per setlist-item en momenten */
 let tnT;
 $('#inote').addEventListener('input',e=>{const it=curItem();if(!it)return;it.note=e.target.value;markSet(slId);clearTimeout(tnT);tnT=setTimeout(()=>{renderPrev();renderRows()},300)});
+/* oude setlist-notitie naar het einde van het blad (geldt dan voor het nummer in elke setlist) */
+$('#inmove').addEventListener('click',()=>{const it=curItem(),sl=setl();if(!it||!sl||!(it.note||'').trim())return;const old=it.note;
+ editText(v=>{const t=v.replace(/\s+$/,'');return{text:t+'\n\n'+noteLines(old)+'\n'}});it.note='';markSet(sl.id);$('#inote').blur();renderEditor();renderRows();renderPrev();
+ toast('Notitie staat nu onderaan in het blad',{label:'Ongedaan maken',fn:()=>{undo();it.note=old;markSet(sl.id);renderAll()}},{undo:true})});
 $('#mform').addEventListener('input',e=>{const it=curMoment(),t=e.target;if(!it)return;if(t.id==='mname'){it.title=t.value;$('#mtitle').textContent=t.value||'Moment'}else if(t.id==='mnote')it.note=t.value;else return;
  markSet(slId);clearTimeout(tnT);tnT=setTimeout(()=>{renderRows();renderPrev()},300)});
 $('#mform').addEventListener('change',e=>{const it=curMoment(),t=e.target;if(!it)return;if(t.id==='mkey')it.key=t.value;else if(t.id==='mplay')it.play=t.value;else return;markSet(slId);renderRows();renderPrev()});
@@ -1305,7 +1338,7 @@ function importNotes(sl,txt){
  const blocks=[];let cur=null;
  for(const line of String(txt).replace(/\r/g,'').split('\n')){if(/^\s*```/.test(line))continue;const m=line.match(/^#\s+(.+?)\s*$/);if(m){cur={head:m[1],lines:[]};blocks.push(cur)}else if(cur)cur.lines.push(line)}
  const norm=t=>String(t).toLowerCase().replace(/\(.*?\)/g,'').replace(/[^a-z0-9\u00e0-\u00ff]+/g,' ').trim();
- let after=null,nSong=0,nMom=0;const miss=[];
+ let after=null,nSong=0,nMom=0;const miss=[],texts={};
  for(const b of blocks){const text=b.lines.join('\n').replace(/^\s*\n/,'').replace(/\s+$/,'');
   const mm=b.head.match(/^moment\s*:\s*(.*)$/i);
   if(mm){const[title='',key='',play='']=mm[1].split('|').map(x=>x.trim()),pl=/stil|niet/i.test(play)?'stil':'pad';
@@ -1316,19 +1349,22 @@ function importNotes(sl,txt){
   const h=norm(b.head);
   const it=sl.items.find(x=>{if(x.kind==='m')return false;const s=lib.songs.find(y=>y.id===x.song);if(!s)return false;const t=norm(titleOf(s));return t===h||(h.length>3&&(t.startsWith(h)||h.startsWith(t)))});
   if(!it){miss.push(b.head);continue}
-  it.note=text;after=it;nSong++}
- return{nSong,nMom,miss}}
+  const s=lib.songs.find(y=>y.id===it.song);if(!(s.id in texts))texts[s.id]=s.text;
+  s.text=setTopNote(s.text,text);it.note='';after=it;nSong++}
+ return{nSong,nMom,miss,texts}}
 function openNoteImport(){const sl=setl();if(!sl)return;const d=$('#notedlg');
  d.innerHTML=`<div class="dh"><h3>Notities plakken</h3><button class="ib" data-close aria-label="Sluiten">${ic('x')}</button></div>
- <p class="hint">Plak notities voor “${esc(sl.name||'Setlist')}”. Elk blok begint met <code># Titel van het nummer</code>. Een moment zonder nummer begin je met <code># Moment: Naam | toonsoort | pad</code> (of <code>stil</code>); het komt na het blok ervoor. Nog een keer plakken werkt de notities bij.</p>
+ <p class="hint">Plak notities voor “${esc(sl.name||'Setlist')}”. Elk blok begint met <code># Titel van het nummer</code>. Een moment zonder nummer begin je met <code># Moment: Naam | toonsoort | pad</code> (of <code>stil</code>); het komt na het blok ervoor. De notities van een nummer komen bovenaan in het blad, als regels met <code>&gt;</code>. Nog een keer plakken werkt ze bij.</p>
  <textarea id="ntxt" class="ntxt" spellcheck="false" placeholder="# Zing voor de Heer&#10;Intro: D C D C&#10;&#10;# Moment: Gebed | C | pad&#10;F G Am C, 8 tellen per akkoord"></textarea>
  <div class="drow" style="margin-top:12px"><button class="btn pri" id="ngo">Toevoegen aan de setlist</button><button class="btn" data-close>Annuleren</button></div>`;
  d.showModal()}
 $('#notedlg').addEventListener('click',e=>{const d=$('#notedlg');if(e.target===d||e.target.closest('[data-close]')){d.close();return}
- if(!e.target.closest('#ngo'))return;const sl=setl();if(!sl)return;const before=JSON.stringify(sl.items),r=importNotes(sl,$('#ntxt').value);
+ if(!e.target.closest('#ngo'))return;const sl=setl();if(!sl)return;hcommit();const before=JSON.stringify(sl.items),r=importNotes(sl,$('#ntxt').value);
  if(!r.nSong&&!r.nMom){toast('Geen blokken gevonden. Elk blok begint met # en de titel van een nummer.');return}
+ const songsBack=()=>{for(const id in r.texts){const s=lib.songs.find(x=>x.id===id);if(s){s.text=r.texts[id];markSong(id)}}};
+ for(const id in r.texts)markSong(id);
  d.close();markSet(sl.id);slItem=null;renderAll();
- toast('Notities bij '+plural(r.nSong,'nummer','nummers')+(r.nMom?' en '+plural(r.nMom,'moment','momenten'):'')+(r.miss.length?'. Niet gevonden: '+r.miss.join(', '):''),{label:'Ongedaan maken',fn:()=>{sl.items=JSON.parse(before);markSet(sl.id);renderAll()}},{undo:true,ms:9000})});
+ toast('Notities bij '+plural(r.nSong,'nummer','nummers')+(r.nMom?' en '+plural(r.nMom,'moment','momenten'):'')+(r.miss.length?'. Niet gevonden: '+r.miss.join(', '):''),{label:'Ongedaan maken',fn:()=>{songsBack();sl.items=JSON.parse(before);markSet(sl.id);renderAll()}},{undo:true,ms:9000})});
 
 /* ===== events: voorbeeld ===== */
 $('#up').addEventListener('click',()=>transpose(1));
@@ -1361,7 +1397,7 @@ $('#setdlg').addEventListener('click',e=>{const d=$('#setdlg'),b=e.target.closes
  else if(b.dataset.theme){prefs.theme=b.dataset.theme;savePrefs();applyTheme();d.querySelectorAll('[data-theme]').forEach(x=>x.classList.toggle('on',x===b))}
  else if(b.id==='pchg'){d.close();showWelcome()}else if(b.id==='cin'){d.close();cloudLogin()}else if(b.id==='cout'){d.close();cloudLogout()}else if(b.id==='csync'){d.close();cloudFull()}else if(b.id==='pexp')backup();else if(b.id==='pimp'){d.close();$('#impf').click()}});
 let tf;$('#setdlg').addEventListener('input',e=>{if(e.target.id==='pfoot'){prefs.footer=e.target.value;savePrefs();clearTimeout(tf);tf=setTimeout(()=>{renderPrev();lib.setlists.forEach(x=>cloudMark('l',x.id))},250)}});
-const KEYS=[['Nieuw nummer','Ctrl+N'],['Nieuwe setlist','Ctrl+Shift+N'],['Zoeken','Ctrl+F'],['Alles nu opslaan','Ctrl+S'],['PDF opslaan','Ctrl+E'],['PDF openen / afdrukken','Ctrl+P'],['Nummer dupliceren','Ctrl+D'],['Ongedaan maken','Ctrl+Z'],['Opnieuw','Ctrl+Y'],['Halve toon omhoog / omlaag','Alt+↑ / Alt+↓'],['Vorige / volgende in de lijst','↑ / ↓'],['Nummer in setlist verplaatsen','Alt+↑ / Alt+↓ (in lijst)'],['Verwijderen (in lijst)','Del'],['Zijbalk in- of uitklappen','Ctrl+B'],['Bewerken / voorbeeld (smal venster)','Ctrl+1 / Ctrl+2'],['Deze hulp','F1']];
+const KEYS=[['Nieuw nummer','Ctrl+N'],['Nieuwe setlist','Ctrl+Shift+N'],['Zoeken','Ctrl+F'],['Alles nu opslaan','Ctrl+S'],['PDF opslaan','Ctrl+E'],['PDF openen / afdrukken','Ctrl+P'],['Nummer dupliceren','Ctrl+D'],['Notitie invoegen (in de tekst)','Ctrl+M'],['Ongedaan maken','Ctrl+Z'],['Opnieuw','Ctrl+Y'],['Halve toon omhoog / omlaag','Alt+↑ / Alt+↓'],['Vorige / volgende in de lijst','↑ / ↓'],['Nummer in setlist verplaatsen','Alt+↑ / Alt+↓ (in lijst)'],['Verwijderen (in lijst)','Del'],['Zijbalk in- of uitklappen','Ctrl+B'],['Bewerken / voorbeeld (smal venster)','Ctrl+1 / Ctrl+2'],['Deze hulp','F1']];
 function openHelp(){const d=$('#helpdlg');
  d.innerHTML=`<div class="dh"><h3>Hulp</h3><button class="ib" data-close aria-label="Sluiten">${ic('x')}</button></div>
  <h4>Sneltoetsen</h4><div class="keys">${KEYS.map(([a,b])=>`<div><span>${a}</span><span>${b.split(' / ').map(x=>`<kbd>${esc(x)}</kbd>`).join(' / ')}</span></div>`).join('')}</div>
@@ -1369,6 +1405,7 @@ function openHelp(){const d=$('#helpdlg');
  <p><b>Plakken:</b> kopieer akkoorden met tekst, bijvoorbeeld van Ultimate Guitar of SongSelect. Akkoorden die boven de tekst staan, komen vanzelf boven het juiste woord.</p>
  <p><b>Kopjes:</b> zet sectienamen tussen haken, zoals <code>[Couplet 1]</code>, <code>[Refrein]</code> of <code>[Bridge (2x)]</code>. Of gebruik de knop <b>+ Sectie</b>.</p>
  <p><b>Akkoorden in de tekst:</b> <code>dit is een [G]regel van het [D]lied</code>. Klik op een akkoord in de balk boven de tekst om het op de cursor in te voegen. Een regel met alleen akkoorden zoals <code>| Bb | Eb |</code> blijft een akkoordregel.</p>
+ <p><b>Notities:</b> begin een regel met <code>&gt;</code> en zet hem waar je wilt in het blad, bijvoorbeeld onder een kopje: <code>&gt; Intro: piano alleen, 4 maten</code>. Regels met <code>&gt;</code> direct onder elkaar worden één blok met een gele streep. <code>Woord:</code> aan het begin wordt vet, en akkoorden tussen haken zoals <code>&gt; Overgang naar [A]</code> gaan mee met transponeren. Knop: <b>+ Notitie</b> (<kbd>Ctrl</kbd> + <kbd>M</kbd>). In de viewer kan iedereen ze verbergen.</p>
  <p><b>Gegevens:</b> titel, artiest, toonsoort, tempo, maat en CCLI vul je in bij <b>Gegevens</b>. Ze staan ook bovenaan de tekst:</p><pre>{title: Naam van het nummer}
 {subtitle: Artiest}
 {key: Bb}
@@ -1397,6 +1434,7 @@ document.addEventListener('keydown',e=>{
  else if(c&&k==='p')go(printPdf);
  else if(c&&k==='d')go(()=>{const s=song();if(s&&!(view==='set'&&!slItem))dupSong(s.id)});
  else if(c&&k==='b')go(toggleSidebar);
+ else if(c&&!e.shiftKey&&k==='m'&&inTx)go(insertNote);
  else if(c&&(k==='1'||k==='2'))go(()=>{const b=document.querySelector(`#vt [data-vt="${k==='1'?'edit':'prev'}"]`);if(b)b.click()});
  else if(c&&(k==='z'||k==='y')){if(inTx)go(()=>(k==='y'||e.shiftKey)?redo():undo());else if(!inField&&k==='z'&&lastUndo)go(()=>{const u=lastUndo;lastUndo=null;u.fn();u.t.remove()})}
  else if(e.altKey&&!c&&(e.key==='ArrowUp'||e.key==='ArrowDown')&&!(a.closest&&a.closest('#rows')))go(()=>transpose(e.key==='ArrowUp'?1:-1));

@@ -113,6 +113,8 @@ main{max-width:760px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)
 .nt+.nt{margin-top:.7em}
 .nt h3{margin:0 0 .3em;font-size:.82em;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .nt p{margin:.12em 0}
+.nt p.ng{height:.45em}
+.nt.nti{margin:.5em 0 .6em}
 .nt .ntk{color:var(--faint);font-size:.9em;margin-top:.4em}
 .songs li.mo{display:flex;align-items:center;gap:12px;min-height:46px;padding:4px 8px 4px 10px;color:var(--mute);border-top:1px solid var(--line)}
 .songs li.mo:first-child{border-top:0}
@@ -192,7 +194,7 @@ function mergeOver(lines){
  const out=[];
  for(let i=0;i<lines.length;i++){
   const a=lines[i].replace(/\t/g,'    '),b=lines[i+1];
-  if(isChordLine(a)&&b!==undefined&&b.trim()&&!isChordLine(b)&&!/^\s*[\[{]/.test(b)&&!HEAD.test(b.trim())&&!b.includes('[')){
+  if(isChordLine(a)&&b!==undefined&&b.trim()&&!isChordLine(b)&&!/^\s*[\[{>]/.test(b)&&!HEAD.test(b.trim())&&!b.includes('[')){
    let ly=b.replace(/\t/g,'    ').replace(/\s+$/,'');const mk=[];let m;const re=/\S+/g;
    while((m=re.exec(a)))if(isChord(m[0]))mk.push([m.index,m[0]]);
    for(let k=mk.length-1;k>=0;k--){const[p,c]=mk[k];if(ly.length<p)ly=ly.padEnd(p,' ');ly=ly.slice(0,p)+'['+c+']'+ly.slice(p)}
@@ -204,15 +206,19 @@ function mergeOver(lines){
 function parse(text){
  const meta={},secs=[];let sec={name:'',lines:[]};secs.push(sec);
  const newSec=n=>{sec={name:n,lines:[]};secs.push(sec)};
+ /* notitie: regels die met > beginnen (of {note: ...}); regels direct onder elkaar worden één blok */
+ const addNote=v=>{const L=sec.lines[sec.lines.length-1];if(L&&L.t==='nt')L.text+='\n'+v;else sec.lines.push({t:'nt',text:v})};
  for(const raw of mergeOver(String(text).replace(/\r/g,'').split('\n'))){
   const l=raw.replace(/\s+$/,''),t=l.trim();
   let m=t.match(/^\{\s*([\w_-]+)\s*(?::\s*(.*?))?\s*\}$/);
-  if(m){const al={t:'title',st:'subtitle',artist:'subtitle',c:'comment',ci:'comment',bpm:'tempo',soc:'start_of_chorus',sov:'start_of_verse',sob:'start_of_bridge'};
+  if(m){const al={t:'title',st:'subtitle',artist:'subtitle',c:'comment',ci:'comment',bpm:'tempo',soc:'start_of_chorus',sov:'start_of_verse',sob:'start_of_bridge',n:'note',notitie:'note'};
    const k=al[m[1].toLowerCase()]||m[1].toLowerCase(),v=m[2]||'';
    if(k==='comment')sec.lines.push({t:'cm',text:v});
+   else if(k==='note')addNote(v);
    else if(k.startsWith('start_of_'))newSec(v||{start_of_chorus:'Refrein',start_of_verse:'Couplet',start_of_bridge:'Bridge'}[k]||k.slice(9));
    else if(!k.startsWith('end_of_'))meta[k]=v;
    continue}
+  if(t[0]==='>'){addNote(t.slice(1).trim());continue}
   if(!t){sec.lines.push({t:'gap'});continue}
   m=t.match(/^\[([^\]]+)\]$/);
   if((m&&!isChord(m[1]))||(!t.includes('[')&&HEAD.test(t)&&!isChordLine(t))){newSec((m?m[1]:t).replace(/:$/,''));continue}
@@ -226,6 +232,7 @@ function parse(text){
  return{meta,secs:secs.filter(s=>s.name||s.lines.length)};
 }
 const metaOf=s=>parse(s.text).meta;
+const hasSheetNotes=text=>parse(text).secs.some(s=>s.lines.some(L=>L.t==='nt'));
 const titleOf=s=>(metaOf(s).title||'Zonder titel').trim();
 
 /* ===== toonsoort raden uit de akkoorden ===== */
@@ -267,6 +274,7 @@ function rowsFor(L,w,fs,n,flat){
  const ch=fs*PT*1.15,ly=fs*PT*1.32,gap=fs*PT*0.55;
  if(L.t==='gap')return[{h:fs*PT*0.7,ops:[]}];
  if(L.t==='cm')return[{h:ly*1.05,ops:[{x:0,dy:ly*0.8,s:fs*0.92,i:1,c:'#555555',str:L.text}]}];
+ if(L.t==='nt'){const pad=fs*PT*0.3;return noteBar([{h:pad,ops:[]},...noteRows({text:L.text},w,fs,n,flat),{h:pad,ops:[]}])}
  if(L.t==='ch'){
   const tk=L.raw.replace(/\|/g,' | ').trim().split(/\s+/).map(x=>isChord(x.replace(/,$/,''))?trChord(x,n,flat):x);
   const rows=[];let ops=[],x=0;const sp=tw('   ',fs,1);
@@ -296,21 +304,27 @@ function rowsFor(L,w,fs,n,flat){
  return rows.map(o=>{const any=hasCh&&o.some(p=>p.k==='c');
   return{h:(any?ch:0)+ly,ops:o.filter(p=>p.str.trim()).map(p=>p.k==='c'?{x:p.x,dy:ch*0.95,s:fs,b:1,str:p.str}:{x:p.x,dy:(any?ch:0)+ly*0.78,s:fs,str:p.str})}});
 }
-/* notities (per setlist): kop + tekst, regels met "Label: tekst" krijgen een vet label */
-function noteRows(b,w,fs){
- const s=fs*0.92,lh=s*PT*1.32,sp=tw(' ',s,0),rows=[{h:(s+0.6)*PT*1.5,ops:[{x:0,dy:(s+0.6)*PT*1.05,s:s+0.6,b:1,str:clean(b.head||'')}]}];
+/* notities (in het blad met > of per setlist): kop (mag leeg) + tekst, regels met "Label: tekst" krijgen een vet label.
+   Akkoorden tussen haken, zoals [Am], worden getransponeerd en vet. */
+const noteChords=(t,n,flat)=>t.replace(/\[([^\]]+)\]/g,(a,c)=>isChord(c)?trChord(c,n||0,flat):c);
+function noteRows(b,w,fs,n,flat){
+ const s=fs*0.92,lh=s*PT*1.32,sp=tw(' ',s,0),rows=b.head?[{h:(s+0.6)*PT*1.5,ops:[{x:0,dy:(s+0.6)*PT*1.05,s:s+0.6,b:1,str:clean(b.head)}]}]:[];
  for(const raw of String(b.text||'').replace(/\r/g,'').split('\n')){
   const line=raw.trim();if(!line){rows.push({h:lh*0.45,ops:[]});continue}
   const m=line.match(/^([^:.?!]{1,60}):(?:\s+(.*))?$/),words=[];
-  const add=(t,bold)=>t.split(/\s+/).filter(Boolean).forEach(x=>words.push({t:x,b:bold}));
+  const add=(t,bold)=>t.split(/\s+/).filter(Boolean).forEach(x=>words.push(/\[[^\]]+\]/.test(x)?{t:noteChords(x,n,flat),b:1}:{t:x,b:bold}));
   if(m){add(m[1]+':',1);add(m[2]||'',0)}else add(line,0);
   let ops=[],x=0;const flush=()=>{rows.push({h:lh,ops});ops=[];x=0};
   for(const wd of words){const ww=tw(wd.t,s,wd.b);if(x>0&&x+ww>w)flush();const last=ops[ops.length-1];
    if(last&&last.b===wd.b&&x>0)last.str+=' '+wd.t;else ops.push({x,dy:lh*0.78,s,b:wd.b,str:wd.t});x+=ww+sp*(wd.b?1.6:1)}
   if(ops.length)flush()}
  return rows}
+const noteBar=rows=>rows.map(r=>({h:r.h,ops:[{k:'rect',x:-2.8,dy:0,w:0.9,h:r.h,c:'#FAB52D'},...r.ops]}));
 function layout(song,semi,fs,extra){
- const P=parse(song.text),ki=keyOf(P.meta,semi),flat=ki?ki.flat:false;
+ const P=parse(song.text);
+ /* noNotes: de viewer met "Notities verbergen" laat de notities in het blad weg */
+ if(song.noNotes)for(const sec of P.secs)sec.lines=sec.lines.filter(L=>L.t!=='nt');
+ const ki=keyOf(P.meta,semi),flat=ki?ki.flat:false;
  const cols=song.cols===1?1:2,cw=cols===1?PW-2*MX:(PW-2*MX-GUT)/2,pages=[];let page,col,y;
  const newPage=()=>{page={ops:[]};pages.push(page);header(page,P,ki,semi);col=0;y=TOP};
  const nextCol=()=>{if(col<cols-1){col++;y=TOP}else newPage()};
@@ -329,11 +343,11 @@ function layout(song,semi,fs,extra){
    const x0=MX+col*(cw+GUT);for(const o of r.ops)page.ops.push({...o,x:x0+o.x,y:y+o.dy});y+=r.h});
  }
  for(const b of extra||[]){
-  const rows=noteRows(b,cw,fs),total=rows.reduce((a,r)=>a+r.h,0);
+  const rows=noteBar(noteRows(b,cw,fs,semi,flat)),total=rows.reduce((a,r)=>a+r.h,0);
   if(y>TOP&&y+before+total>BOT&&total<=BOT-TOP)nextCol();
   if(y>TOP)y+=before;
   rows.forEach(r=>{if(y+r.h>BOT&&y>TOP)nextCol();const x0=MX+col*(cw+GUT);
-   page.ops.push({k:'rect',x:x0-2.8,y,w:0.9,h:r.h,c:'#FAB52D'});for(const o of r.ops)page.ops.push({...o,x:x0+o.x,y:y+o.dy});y+=r.h});
+   for(const o of r.ops)page.ops.push({...o,x:x0+o.x,y:y+o.dy});y+=r.h});
  }
  for(const p of pages)footer(p,P);
  return{pages,key:ki};
@@ -517,14 +531,17 @@ const capoOf=it=>st.guitar?(st.capo[tkey(it)]??bestCapo(soundKey(it))):0;
 const shapeSemi=it=>eff(it)-capoOf(it);
 function setCapo(it,v){v=Math.max(0,Math.min(9,v));if(v===bestCapo(soundKey(it)))delete st.capo[tkey(it)];else st.capo[tkey(it)]=v;saveSt()}
 /* een kopie van het nummer met x_capo, zodat de PDF "Capo 3 (G-vorm)" en de klinkende toonsoort toont */
-const pdfItem=it=>{const c=capoOf(it);return{song:c?{...it.song,text:'{x_capo: '+c+'}\n'+it.song.text}:it.song,semi:shapeSemi(it),extra:noteBlocks(it)}};
+const pdfItem=it=>{const c=capoOf(it);return{song:{...it.song,text:c?'{x_capo: '+c+'}\n'+it.song.text:it.song.text,noNotes:!st.notes},semi:shapeSemi(it),extra:noteBlocks(it)}};
 /* notities als blokken (dezelfde vorm als in de PDF van de editor) */
 function noteBlocks(it){if(!st.notes||!it)return[];const b=[],i=data.items.indexOf(it);
  if(i===0)for(const m of data.lead||[])b.push({head:'VOORAF: '+momentHead(m),text:m.note});
  if(it.note&&it.note.trim())b.push({head:'NOTITIES',text:it.note});
  for(const m of it.after||[])b.push({head:'DAARNA: '+momentHead(m),text:m.note});return b}
-const hasNotes=()=>!!data&&((data.lead||[]).length>0||data.items.some(it=>(it.note&&it.note.trim())||(it.after||[]).length));
-function noteHTML(blk){return`<div class="nt"><h3>${esc(blk.head)}</h3>${String(blk.text||'').replace(/\r/g,'').split('\n').map(l=>{l=l.trim();if(!l)return'';const m=l.match(/^([^:.?!]{1,60}):(?:\s+(.*))?$/);return`<p>${m?`<b>${esc(m[1])}:</b> ${esc(m[2]||'')}`:esc(l)}</p>`}).join('')}</div>`}
+const hasNotes=()=>!!data&&((data.lead||[]).length>0||data.items.some(it=>(it.note&&it.note.trim())||(it.after||[]).length||hasSheetNotes(it.song.text)));
+/* notitietekst: "Label:" vet, akkoorden tussen haken getransponeerd en vet (zoals in de PDF) */
+const noteEsc=(t,n,flat)=>esc(t).replace(/\[([^\]]+)\]/g,(a,c)=>isChord(c)?'<b>'+esc(trChord(c,n||0,flat))+'</b>':c);
+function noteBody(text,n,flat){return String(text||'').replace(/\r/g,'').split('\n').map(l=>{l=l.trim();if(!l)return'<p class="ng"></p>';const m=l.match(/^([^:.?!]{1,60}):(?:\s+(.*))?$/);return`<p>${m?`<b>${noteEsc(m[1],n,flat)}:</b> ${noteEsc(m[2]||'',n,flat)}`:noteEsc(l,n,flat)}</p>`}).join('')}
+function noteHTML(blk,n,flat){return`<div class="nt"><h3>${esc(blk.head)}</h3>${noteBody(blk.text,n,flat)}</div>`}
 const moRow=m=>`<li class="mo"><span class="num">·</span><span class="t"><b>${esc(m.title)}</b><small>${m.play==='stil'?'niet spelen':'pad'}${m.key?' · '+esc(m.key):''}</small></span></li>`;
 const titleOfDoc=s=>(parse(s.text).meta.title||s.title||'Zonder titel').trim();
 
@@ -589,6 +606,7 @@ function listHTML(){
 function lineHTML(L,n,flat){
  if(L.t==='gap')return'<div class="gap"></div>';
  if(L.t==='cm')return`<p class="cm">${esc(L.text)}</p>`;
+ if(L.t==='nt')return st.notes?`<div class="nt nti">${noteBody(L.text,n,flat)}</div>`:'';
  if(L.t==='ch')return`<p class="cl">${L.raw.replace(/\|/g,' | ').trim().split(/\s+/).map(x=>isChord(x.replace(/,$/,''))?esc(trChord(x,n,flat)):`<span class="sym">${esc(x)}</span>`).join(' ')}</p>`;
  const hc=L.segs.some(g=>g.c);let h='';
  /* meerdere spaties (van akkoorden-boven-de-tekst uitlijnen) worden één spatie: de akkoorden staan hier al boven hun woord */
@@ -611,7 +629,7 @@ function songHTML(){
  for(const sec of P.secs){b+='<section>'+(sec.name?`<h2>${esc(sec.name)}</h2>`:'');for(const L of sec.lines)b+=lineHTML(L,n,flat);b+='</section>'}
  const copy=[P.meta.copyright,P.meta.ccli?'CCLI '+P.meta.ccli:''].filter(Boolean).join(' · ');
  const nb=noteBlocks(it);
- if(nb.length){b+=nb.map(noteHTML).join('');if(eff(it)!==it.semi||cp)b+='<p class="nt ntk" style="border:0;background:none;padding:0">Akkoorden in de notities staan in de toonsoort van de band.</p>'}
+ if(nb.length){b+=nb.map(x=>noteHTML(x,n,flat)).join('');if(eff(it)!==it.semi||cp)b+='<p class="nt ntk" style="border:0;background:none;padding:0">Akkoorden zonder haken in de notities staan in de toonsoort van de band.</p>'}
  b+=(copy?`<p class="cp">${esc(copy)}</p>`:'')+'</article>';
  const pv=data.items[cur-1],nx=data.items[cur+1];
  const nav=`<nav class="pn">${pv?`<a href="#${esc(data.id)}/${cur}">${ic('back')}<span>${esc(titleOfDoc(pv.song))}</span></a>`:'<span class="off"></span>'}<span class="pos">${cur+1} / ${data.items.length}</span>${nx?`<a class="nx" href="#${esc(data.id)}/${cur+2}"><span>${esc(titleOfDoc(nx.song))}</span>${ic('chev')}</a>`:'<span class="off"></span>'}</nav>`;

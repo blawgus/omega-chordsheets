@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Omega Setlists</title>
+<title>Omega Chordsheets</title>
 <meta name="theme-color" content="#141414">
 <meta name="description" content="Chordsheets en setlists van de band van Omega Kerk">
 <meta name="robots" content="noindex">
@@ -138,10 +138,72 @@ main{max-width:760px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)
 .toast.out{opacity:0;transition:.25s}
 @keyframes tin{from{opacity:0;transform:translateY(8px)}}
 @media(min-width:700px){.sheet{padding-left:10px;padding-right:10px}.hero h1{font-size:30px}}
+.tabs{display:flex;gap:4px;padding:4px;background:var(--panel2);border:1px solid var(--line);border-radius:15px;margin:18px 0 0}
+.tabs a{display:flex;align-items:center;justify-content:center;gap:8px;flex:1;min-height:44px;font-weight:650;font-size:15px;border-radius:11px;color:var(--mute)}
+.tabs .i,.account .i{width:19px;height:19px}
+.tabs a[aria-current]{background:var(--panel);color:var(--ink);box-shadow:0 1px 5px #0001}
+.tabs a[aria-current] .i{color:var(--chord)}
+.gate{text-align:center;padding:clamp(38px,10vh,90px) 8px;max-width:420px;margin:auto}
+.gate .big{width:80px;height:65px}
+.gate h1{font-size:26px;margin:18px 0 6px}
+.gate p,#libDialog p{color:var(--mute);margin:4px 0 10px}
+.gate .btn{display:flex;margin:18px auto 0}
+.libHeading,.member{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.library .libHeading{margin:24px 0 16px}
+.libHeading h1,.libHeading h2{margin:0;line-height:1.2;font-size:clamp(23px,5vw,30px);letter-spacing:-.03em}
+.account,.star,.filters button,.sortBy,.member button{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:none;border:0;border-radius:10px;font-size:14px;font-weight:600}
+.account{padding:0 10px;color:var(--mute)}
+.searchBox{display:flex;align-items:center;gap:10px;color:var(--mute);margin:12px 0;padding:0 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.searchBox:focus-within{outline:2px solid var(--y);outline-offset:-1px}
+.searchBox input{width:100%;height:50px;color:var(--ink);font:inherit;font-size:16px;outline:none;border:none;background:none}
+.filters{display:flex;gap:4px;align-items:center}
+.filters button{padding:0 13px;color:var(--mute)}
+.filters button[aria-pressed=true]{color:var(--ink);background:var(--sel);box-shadow:inset 0 0 0 1px var(--y)}
+.sortBy{position:relative;margin-left:auto;padding:0 8px;color:var(--mute)}
+.sortBy select{font:inherit;max-width:164px;color:inherit;background:var(--bg);border:none;cursor:pointer}
+.sortBy:focus-within{outline:2px solid var(--y)}
+.libraryRows li{display:flex;align-items:center;gap:0}
+.libraryRows li+li{border-top:1px solid var(--line)}
+.libraryRows li a{flex:1;min-height:66px}
+.libraryRows li+li a{border:0}
+.star{width:44px;flex:none;color:var(--mute)}
+.songs .star .i{width:21px;height:21px}
+.star[aria-pressed=true] .i{fill:var(--y);color:var(--chord)}
+.tb .star{color:var(--tbmute)}
+.tb .star[aria-pressed=true] .i{color:var(--y)}
+.count{font-size:13px;font-weight:600;margin:18px 4px 9px;color:var(--mute)}
+.empty{text-align:center;padding:38px 16px;color:var(--mute)}
+.library .hint{text-align:center;font-size:13px}
+#libDialog{width:min(450px,94vw);max-height:88vh;overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 60px #0003;padding:20px}
+#libDialog::backdrop{background:#0007}
+#libDialog h2{font-size:23px}
+#libDialog h3{margin:20px 0 4px;font-size:17px}
+#libDialog p,#members{font-size:14px;overflow-wrap:anywhere}
+#libDialog .add{margin:12px 0}
+#libDialog .btn{margin:0;background:var(--panel2)}
+#libDialog .pri{background:var(--y)}
+#libDialog #libLogout{display:block;width:100%;margin-top:24px}
+#members{margin:12px 0}
+.member{border-bottom:1px solid var(--line);min-height:48px}
+.member button{color:#b44335;flex:none}
+:root[data-theme=dark] .member button{color:#ff998b}
+@media(hover:hover){.libraryRows a:hover,.star:hover,.account:hover,.filters button[aria-pressed=false]:hover{background:var(--panel2)}.tb .star:hover{background:#333}}
+@media(max-width:540px){
+ .sortBy select{position:absolute;inset:0;opacity:0;width:100%;max-width:100%}
+ .sortBy{width:44px}
+ .filters button{padding:0 10px}
+ .account span{display:none}
+ .library .account{background:var(--panel);border:1px solid var(--line)}
+ #grantForm{flex-direction:column}
+ #grantForm input{flex:auto}
+}
+@media(max-width:365px){.filters button{padding:0 7px;font-size:13px}.tabs a{font-size:14px}.tb .star{width:34px}.tb .tbb{width:37px}}
+
 </style>
 </head>
 <body>
 <div id="app"></div>
+<dialog id="libDialog" aria-label="Mijn account"></dialog>
 <div class="menu" id="menu" hidden></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script>
@@ -304,15 +366,22 @@ function rowsFor(L,w,fs,n,flat){
  return rows.map(o=>{const any=hasCh&&o.some(p=>p.k==='c');
   return{h:(any?ch:0)+ly,ops:o.filter(p=>p.str.trim()).map(p=>p.k==='c'?{x:p.x,dy:ch*0.95,s:fs,b:1,str:p.str}:{x:p.x,dy:(any?ch:0)+ly*0.78,s:fs,str:p.str})}});
 }
-/* notities (in het blad met > of per setlist): kop (mag leeg) + tekst, regels met "Label: tekst" krijgen een vet label.
-   Akkoorden tussen haken, zoals [Am], worden getransponeerd en vet. */
+/* notities (in het blad met > ): kop (mag leeg) + tekst, regels met "Label: tekst" krijgen een vet label.
+   Akkoorden worden getransponeerd (toonsoort, eigen toonsoort, capo) en vet: tussen haken, zoals [Am],
+   maar ook los geschreven, zoals "Intro: C F Am G/B" of "C-F-G". */
 const noteChords=(t,n,flat)=>t.replace(/\[([^\]]+)\]/g,(a,c)=>isChord(c)?trChord(c,n||0,flat):c);
+function noteWord(x,n,flat){
+ if(/\[[^\]]+\]/.test(x))return{t:noteChords(x,n,flat),c:(x.match(/\[[^\]]+\]/g)||[]).some(y=>isChord(y.slice(1,-1)))?1:0};
+ const m=x.match(/^(.*?)([,.;:!?]*)$/),core=m[1],end=m[2];if(!core)return{t:x,c:0};
+ if(isChord(core))return{t:trChord(core,n||0,flat)+end,c:1};
+ const parts=core.split(/([-–])/);if(parts.length>1&&parts.every((p,i)=>i%2||isChord(p)))return{t:parts.map((p,i)=>i%2?p:trChord(p,n||0,flat)).join('')+end,c:1};
+ return{t:x,c:0}}
 function noteRows(b,w,fs,n,flat){
  const s=fs*0.92,lh=s*PT*1.32,sp=tw(' ',s,0),rows=b.head?[{h:(s+0.6)*PT*1.5,ops:[{x:0,dy:(s+0.6)*PT*1.05,s:s+0.6,b:1,str:clean(b.head)}]}]:[];
  for(const raw of String(b.text||'').replace(/\r/g,'').split('\n')){
   const line=raw.trim();if(!line){rows.push({h:lh*0.45,ops:[]});continue}
   const m=line.match(/^([^:.?!]{1,60}):(?:\s+(.*))?$/),words=[];
-  const add=(t,bold)=>t.split(/\s+/).filter(Boolean).forEach(x=>words.push(/\[[^\]]+\]/.test(x)?{t:noteChords(x,n,flat),b:1}:{t:x,b:bold}));
+  const add=(t,bold)=>t.split(/\s+/).filter(Boolean).forEach(x=>{const w=noteWord(x,n,flat);words.push({t:w.t,b:w.c||bold})});
   if(m){add(m[1]+':',1);add(m[2]||'',0)}else add(line,0);
   let ops=[],x=0;const flush=()=>{rows.push({h:lh,ops});ops=[];x=0};
   for(const wd of words){const ww=tw(wd.t,s,wd.b);if(x>0&&x+ww>w)flush();const last=ops[ops.length-1];
@@ -482,6 +551,11 @@ const cacheDel=id=>{try{localStorage.removeItem(VK+':'+id)}catch(e){}};
 let data=null,cur=-1,stale=false,err='',loadingId='';
 
 const ICONS={
+ star:'<path d="M12 3l2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9z"/>',
+ person:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/>',
+ sort:'<path d="M4 6h16M4 12h11M4 18h6"/>',
+ search:'<circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/>',
+ close:'<path d="M6 6l12 12M6 18 18 6"/>',
  back:'<path d="m15 18-6-6 6-6"/>',chev:'<path d="m9 18 6-6-6-6"/>',minus:'<path d="M5 12h14"/>',plus:'<path d="M12 5v14M5 12h14"/>',
  undo:'<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>',
  more:'<circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/>',
@@ -508,7 +582,9 @@ async function fetchSet(id){
   if(r.status===403||r.status===404){if(loadingId!==id)return;cacheDel(id);st.recent=st.recent.filter(x=>x.id!==id);saveSt();data=null;err='gone';render();return}
   if(!r.ok)throw new Error(r.status);
   const sl=df((await r.json()).fields),items=sl.items||[],ids=[...new Set(items.filter(i=>i.song).map(i=>i.song))],songs=new Map();
-  if(ids.length){const b=await fetch(FSB+':batchGet?key='+FB.apiKey,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({documents:ids.map(c=>DOCN+'/songs/'+c)})});
+  if(sl.sheets){
+   for(const cid of ids)if(Object.hasOwn(sl.sheets,cid))songs.set(cid,sl.sheets[cid])
+  }else if(ids.length){const b=await fetch(FSB+':batchGet?key='+FB.apiKey,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({documents:ids.map(c=>DOCN+'/songs/'+c)})});
    if(!b.ok)throw new Error(b.status);for(const x of await b.json())if(x.found)songs.set(x.found.name.split('/').pop(),df(x.found.fields))}
   if(loadingId!==id)return;
   /* nummers met hun notities; momenten (gebed, preek) hangen aan het nummer ervoor (after) of staan vooraan (lead) */
@@ -521,7 +597,7 @@ async function fetchSet(id){
  }catch(e){if(loadingId!==id)return;if(data&&data.id===id)stale=true;else err='offline'}
  render();
 }
-const tkey=it=>data.id+'/'+it.cid;
+const tkey=it=>(insideLibrary()?LIB+'/'+shelf.user.uid:data.id)+'/'+it.cid;
 const pers=it=>st.tr[tkey(it)]||0;
 const eff=it=>it.semi+pers(it);
 function setPers(it,v){v=((v%12)+12)%12;if(v>6)v-=12;if(v)st.tr[tkey(it)]=v;else delete st.tr[tkey(it)];saveSt()}
@@ -537,11 +613,308 @@ function setCapo(it,v){v=Math.max(0,Math.min(9,v));if(v===bestCapo(soundKey(it))
 /* een kopie van het nummer met x_capo, zodat de PDF "Capo 3 (G-vorm)" en de klinkende toonsoort toont */
 const pdfItem=it=>{const c=capoOf(it);return{song:{...it.song,text:c?'{x_capo: '+c+'}\n'+it.song.text:it.song.text,noNotes:!st.notes},semi:shapeSemi(it)}};
 const hasNotes=()=>!!data&&((data.lead||[]).length>0||data.items.some(it=>(it.after||[]).length||hasSheetNotes(it.song.text)));
-/* notitietekst: "Label:" vet, akkoorden tussen haken getransponeerd en vet (zoals in de PDF) */
-const noteEsc=(t,n,flat)=>esc(t).replace(/\[([^\]]+)\]/g,(a,c)=>isChord(c)?'<b>'+esc(trChord(c,n||0,flat))+'</b>':c);
+/* notitietekst: "Label:" vet, akkoorden (met of zonder haken) getransponeerd en vet (zoals in de PDF) */
+const noteEsc=(t,n,flat)=>String(t).split(/(\s+)/).map(x=>{if(!x||/^\s+$/.test(x))return x;const w=noteWord(x,n,flat);return w.c?'<b>'+esc(w.t)+'</b>':esc(w.t)}).join('');
 function noteBody(text,n,flat){return String(text||'').replace(/\r/g,'').split('\n').map(l=>{l=l.trim();if(!l)return'<p class="ng"></p>';const m=l.match(/^([^:.?!]{1,60}):(?:\s+(.*))?$/);return`<p>${m?`<b>${noteEsc(m[1],n,flat)}:</b> ${noteEsc(m[2]||'',n,flat)}`:noteEsc(l,n,flat)}</p>`}).join('')}
 const moRow=m=>`<li class="mo"><span class="num">·</span><span class="t"><b>${esc(m.title)}</b><small>${esc([playOf(m),m.key].filter(Boolean).join(' · '))}</small>${String(m.note||'').trim()?`<div class="mon">${noteBody(m.note,0,false)}</div>`:''}</span></li>`;
 const titleOfDoc=s=>(parse(s.text).meta.title||s.title||'Zonder titel').trim();
+
+/* Privébibliotheek. Eigen Firebase-app: aanmelden hier wijzigt de sessie van de editor niet. */
+const LIB='bibliotheek',LKEY='omega-private-viewer:',SDK='https://www.gstatic.com/firebasejs/10.14.1/';
+const libraryURL=cid=>'#'+LIB+(cid?'/'+encodeURIComponent(cid):'');
+const profile=()=>({stars:[],recent:[],sort:'title'});
+const shelf={user:null,owner:false,phase:'idle',songs:[],profile:profile(),view:'all',q:'',offline:false,cached:false,epoch:0};
+let viewerSDK,stopRole,stopSongs,stopMembers,stopGrant;
+const storage={
+ get(k){try{return JSON.parse(localStorage.getItem(LKEY+k))}catch{return null}},
+ put(k,v){try{localStorage.setItem(LKEY+k,JSON.stringify(v));return true}catch{return false}},
+ drop(k){try{localStorage.removeItem(LKEY+k)}catch{}}
+};
+const privateKey=()=> 'prefs:'+shelf.user.uid;
+function saveProfile(){if(shelf.user)storage.put(privateKey(),shelf.profile)}
+function insideLibrary(){return hashParts().id===LIB}
+function redrawLibrary(){
+ if(!insideLibrary())return;
+ // Een update mag de zoekfocus, invoer of selectie niet wissen.
+ const field=document.activeElement,focus=field?.id==='libSearch',start=focus?field.selectionStart:0;
+ showLibrary();
+ if(focus&&$('#libSearch')){$('#libSearch').focus({preventScroll:true});$('#libSearch').setSelectionRange(start,start)}
+}
+function closeAccess(){
+ stopMembers?.();stopMembers=null;
+ const dlg=$('#libDialog');if(dlg?.open)dlg.close()
+}
+function clearShelf(){
+ shelf.epoch++;stopRole?.();stopGrant?.();stopSongs?.();closeAccess();
+ stopRole=stopGrant=stopSongs=null;
+ Object.assign(shelf,{user:null,owner:false,phase:'signedOut',songs:[],profile:profile(),q:'',view:'all',offline:false,cached:false});
+ if(insideLibrary()){data=null;cur=-1;closeMenu()}
+}
+function forgetOffline(){
+ storage.drop('offline');shelf.cached=false
+}
+function rememberOffline(){
+ if(!storage.put('offline',{uid:shelf.user.uid,songs:shelf.songs,at:Date.now()})){
+  forgetOffline();toast('Opslaan mislukt. Maak ruimte vrij op dit apparaat.');return false
+ }
+ shelf.cached=true;return true
+}
+function libraryDenied(phase){
+ stopSongs?.();stopSongs=null;closeAccess();forgetOffline();
+ shelf.phase=phase;shelf.songs=[];shelf.offline=false;
+ if(phase==='denied')storage.drop('start');
+ if(insideLibrary()){closeMenu();redrawLibrary()}
+}
+function subscribeSongs(api,epoch){
+ if(stopSongs||epoch!==shelf.epoch)return;
+ shelf.phase=shelf.cached?'ready':'loading';redrawLibrary();
+ const {db,fs}=api;
+ stopSongs=fs.onSnapshot(fs.collection(db,'songs'),{includeMetadataChanges:true},snap=>{
+  if(epoch!==shelf.epoch)return;
+  if(snap.metadata.fromCache){
+   shelf.offline=true;
+   if(!shelf.songs.length&&!shelf.cached)shelf.phase='waiting';
+   redrawLibrary();return
+  }
+  shelf.songs=snap.docs.map(d=>{
+   const s=d.data();return {cid:d.id,semi:s.semi||0,after:[],song:{...s,id:d.id}}
+  });
+  shelf.phase='ready';shelf.offline=false;
+  if(shelf.owner&&shelf.cached)rememberOffline();
+  storage.put('start',true);redrawLibrary()
+ },e=>{if(epoch===shelf.epoch)libraryDenied(e.code==='permission-denied'?'denied':'error')})
+}
+function watchAccount(api,u){
+ const prior=shelf.user?.uid;
+ clearShelf();
+ if(!u||!u.email||!u.emailVerified){
+  forgetOffline();storage.drop('start');if(u){shelf.user=u;shelf.phase='denied'}
+  redrawLibrary();return
+ }
+ const {db,fs}=api,epoch=shelf.epoch;
+ shelf.user=u;shelf.phase='loading';
+ shelf.profile={...profile(),...storage.get(privateKey())};
+ const cached=storage.get('offline');
+ if(cached?.uid===u.uid&&Array.isArray(cached.songs)&&(!prior||prior===u.uid)){
+  shelf.songs=cached.songs;shelf.cached=true;shelf.offline=true;shelf.phase='ready'
+ }else forgetOffline();
+ redrawLibrary();
+ const fail=e=>{if(epoch===shelf.epoch){shelf.owner=false;libraryDenied(e.code==='permission-denied'?'denied':'error')}};
+ // Autorisatie komt uitsluitend van de server. Het lokale profiel geeft geen rechten.
+ stopRole=fs.onSnapshot(fs.doc(db,'libraryOwners',u.uid),{includeMetadataChanges:true},snap=>{
+  if(epoch!==shelf.epoch)return;
+  if(snap.metadata.fromCache){
+   shelf.offline=true;if(!shelf.cached&&!shelf.songs.length)shelf.phase='waiting';redrawLibrary();return
+  }
+  const wasOwner=shelf.owner;
+  stopGrant?.();stopGrant=null;
+  shelf.owner=snap.exists();
+  if(shelf.owner){subscribeSongs(api,epoch);return}
+  if(wasOwner||!stopSongs)libraryDenied('loading');
+  stopGrant=fs.onSnapshot(fs.doc(db,'libraryAccess',u.email.toLowerCase()),{includeMetadataChanges:true},grant=>{
+   if(epoch!==shelf.epoch||grant.metadata.fromCache)return;
+   if(grant.exists())subscribeSongs(api,epoch);else libraryDenied('denied')
+  },fail)
+ },fail)
+}
+function initLibrary(){
+ if(viewerSDK)return viewerSDK;
+ shelf.phase='loading';
+ viewerSDK=Promise.all(['app','auth','firestore'].map(n=>import(SDK+'firebase-'+n+'.js'))).then(([app,au,fs])=>{
+  const named=app.initializeApp(FB,'omega-viewer');
+  const api={au,fs,auth:au.getAuth(named),db:fs.getFirestore(named)};
+  au.onAuthStateChanged(api.auth,u=>watchAccount(api,u),()=>{clearShelf();shelf.phase='error';redrawLibrary()});
+  return api
+ }).catch(()=>{viewerSDK=null;shelf.phase='error';redrawLibrary();return null});
+ return viewerSDK
+}
+async function signInViewer(){
+ const api=await initLibrary();if(!api)return;
+ try{
+  const provider=new api.au.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+  await api.au.signInWithPopup(api.auth,provider)
+ }catch(e){if(e.code!=='auth/popup-closed-by-user')toast(e.code==='auth/popup-blocked'?'Sta pop-ups toe om in te loggen.':'Inloggen mislukt. Probeer het opnieuw.')}
+}
+async function signOutViewer(){
+ const api=await initLibrary();if(!api)return;
+ try{await api.au.signOut(api.auth)}catch{toast('Uitloggen mislukt. Probeer opnieuw.')}
+}
+const fold=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const byName=(a,b)=>a.localeCompare(b,'nl',{sensitivity:'base',numeric:true});
+const libTitle=it=>it.song.title||titleOfDoc(it.song);
+const isFavorite=cid=>shelf.profile.stars.includes(cid);
+function libraryItems(){
+ const {sort,stars,recent}=shelf.profile,query=fold(shelf.q.trim());
+ return shelf.songs.filter(it=>(shelf.view!=='stars'||stars.includes(it.cid))&&
+  (shelf.view!=='recent'||recent.includes(it.cid))&&fold(libTitle(it)+' '+(it.song.artist||'')).includes(query))
+ .sort((a,b)=>{
+  if(shelf.view==='recent')return recent.indexOf(a.cid)-recent.indexOf(b.cid);
+  const primary=sort==='artist'?byName(a.song.artist||'',b.song.artist||''):
+   sort==='key'?byName(soundKey(a)?.name||'',soundKey(b)?.name||''):
+   sort==='updated'?String(b.song.updated||'').localeCompare(String(a.song.updated||'')):0;
+  return primary||byName(libTitle(a),libTitle(b))||byName(a.cid,b.cid)
+ })
+}
+function showLibrary(){
+ const cid=hashParts().cid;
+ const previous=data?.id===LIB&&cur>=0?data.items:null;
+ data=null;cur=-1;err='';stale=false;
+ if(shelf.phase==='ready'){
+  const it=shelf.songs.find(s=>s.cid===cid);
+  if(it&&lastView!=='song:'+LIB+':'+cid){
+   shelf.profile.recent=[cid,...shelf.profile.recent.filter(x=>x!==cid)].slice(0,20);saveProfile()
+  }
+  let items=libraryItems();
+  if(it&&previous&&shelf.view==='recent'){
+   const order=new Map(previous.map((s,i)=>[s.cid,i]));
+   items.sort((a,b)=>(order.get(a.cid)??Infinity)-(order.get(b.cid)??Infinity))
+  }
+  if(it&&!items.includes(it))items.unshift(it);
+  data={id:LIB,name:'Bibliotheek',items,lead:[]};cur=items.indexOf(it)
+ }
+ render()
+}
+function tabs(active){
+ return '<nav class="tabs" aria-label="Navigatie">'+[['#bibliotheek','Bibliotheek'],['#','Setlists']].map(([href,name],i)=>
+  '<a href="'+href+'" '+(active===i?'aria-current="page"':'')+'>'+ic(i?'list':'music')+name+'</a>').join('')+'</nav>'
+}
+function starButton(cid){
+ const on=isFavorite(cid);
+ return '<button class="star" data-star="'+esc(cid)+'" aria-label="Favoriet" aria-pressed="'+on+'">'+ic('star')+'</button>'
+}
+function libraryListHTML(){
+ const items=libraryItems();
+ const empty=shelf.q?'Geen nummers gevonden.':shelf.view==='stars'?'Tik op de ster naast een nummer om het hier te bewaren.':
+  shelf.view==='recent'?'Hier komen de nummers die je opent.':'Er staan nog geen nummers in de bibliotheek.';
+ return '<div class="count" aria-live="polite">'+plural(items.length,'nummer','nummers')+'</div>'+
+ (items.length?'<ul class="songs libraryRows">'+items.map(it=>{
+  const k=soundKey(it)?.name||'–';
+  return '<li><a href="'+libraryURL(it.cid)+'"><span class="t"><b>'+esc(libTitle(it))+'</b><small>'+esc(it.song.artist||'')+
+   '</small></span><span class="kb'+(pers(it)?' tr':'')+'">'+esc(k)+'</span></a>'+starButton(it.cid)+'</li>'
+ }).join('')+'</ul>':'<p class="empty">'+empty+'</p>')
+}
+function libraryHTML(){
+ const {phase,user,owner,offline,cached,profile:p}=shelf;
+ let body='';
+ if(phase==='ready'){
+  body='<div class="libHeading"><h1>Bibliotheek</h1><button class="account" id="libAccount" aria-label="Mijn account">'+ic('person')+'<span>Account</span></button></div>'+
+   (offline?'<p class="warn">Offline · Je bekijkt de laatst geladen versie.</p>':'')+
+   (hashParts().cid?'<p class="warn">Dit nummer is niet beschikbaar.</p>':'')+
+   '<label class="searchBox">'+ic('search')+'<input autocomplete="off" type="search" id="libSearch" placeholder="Zoek op titel of artiest" aria-label="Zoek op titel of artiest" value="'+esc(shelf.q)+'"></label>'+
+   '<div class="filters">'+[['all','Alle'],['stars','Favorieten'],['recent','Recent']].map(([id,t])=>'<button data-tab="'+id+'" aria-pressed="'+(shelf.view===id)+'">'+t+'</button>').join('')+
+   '<label class="sortBy" title="Sorteren">'+ic('sort')+'<select id="libSort" aria-label="Sorteren" '+(shelf.view==='recent'?'disabled':'')+'>'+
+   [['title','Titel'],['artist','Artiest'],['key','Toonsoort'],['updated','Laatst gewijzigd']].map(([id,t])=>'<option value="'+id+'" '+(id===p.sort?'selected':'')+'>'+t+'</option>').join('')+'</select></label></div>'+
+   '<div id="libResults">'+libraryListHTML()+'</div>'+
+   '<p class="hint">'+(cached?'Offline bewaard op dit apparaat. ':'')+'Favorieten en persoonlijke toonsoorten blijven op dit apparaat.</p>'
+ }else{
+  const messages={
+   signedOut:['Privébibliotheek','Log in met het Google-account dat toegang heeft. Een gedeelde setlist kun je zonder account openen.'],
+   denied:['Geen toegang', 'Vraag de beheerder om toegang voor '+(user?.email||'je Google-account')+'.'],
+   error:['Laden mislukt','Controleer je verbinding en probeer opnieuw.'],
+   waiting:['Verbinding maken…','Zodra je online bent, wordt je toegang gecontroleerd.'],
+   loading:['Bibliotheek ophalen…','']
+  };
+  const [title,msg]=messages[phase]||messages.loading;
+  body='<section class="gate">'+logoSvg('big')+'<h1>'+title+'</h1><p>'+esc(msg)+'</p>'+
+   (phase==='signedOut'?'<button class="btn pri" id="libLogin">Inloggen met Google</button>':'')+
+   (phase==='error'?'<button class="btn pri" id="libRetry">Opnieuw proberen</button>':'')+
+   (user?'<button class="btn" id="libLogout">Uitloggen</button>':'')+'</section>'
+ }
+ return '<main class="library">'+tabs(0)+body+'</main>'
+}
+function accountDialog(){
+ const dlg=$('#libDialog'),epoch=shelf.epoch;
+ if(!shelf.user||dlg.open)return;
+ dlg.innerHTML='<div class="libHeading"><h2>Mijn account</h2><button class="account" id="libClose" aria-label="Sluiten">'+ic('close')+'</button></div>'+
+  '<p class="who">'+esc(shelf.user.email)+'</p>'+
+  (shelf.owner?'<h3>Offline lezen</h3><p>Bewaar de bibliotheek alleen op je eigen apparaat. Uitloggen wist deze kopie.</p>'+
+    '<button class="btn" id="libOffline">'+(shelf.cached?'Offline kopie wissen':'Offline bewaren')+'</button>'+
+    '<h3>Toegang beheren</h3><p>Geef iemand leestoegang tot alle huidige en toekomstige nummers, inclusief notities. Privésetlists blijven afgeschermd.</p>'+
+    '<form id="grantForm" class="add"><input type="email" placeholder="Google-e-mailadres" aria-label="Google-e-mailadres" required maxlength="254" autocomplete="off" autocapitalize="off"><button class="btn pri">Toevoegen</button></form>'+
+    '<div id="members">Toegang ophalen…</div>'+
+    '<p>Deel na het toevoegen de link zelf. Er wordt geen e-mail verstuurd.</p><button class="btn" id="copyLibrary">Link kopiëren</button>':
+    '<p>Je kunt de bibliotheek lezen. Je persoonlijke instellingen veranderen niets voor anderen.</p>')+
+  '<button class="btn" id="libLogout">Uitloggen</button>';
+ dlg.showModal();
+ if(!shelf.owner)return;
+ initLibrary().then(api=>{
+  if(!api||epoch!==shelf.epoch||!dlg.open)return;
+  const {db,fs}=api;
+  stopMembers=fs.onSnapshot(fs.collection(db,'libraryAccess'),snap=>{
+   if(epoch!==shelf.epoch||!dlg.open)return;
+   $('#members').innerHTML=snap.docs.map(d=>'<div class="member"><span>'+esc(d.id)+'</span><button data-revoke="'+esc(d.id)+'">Intrekken</button></div>').join('')||'Alleen jij hebt toegang.'
+  },()=>{if(dlg.open)$('#members').textContent='Toegang kon niet worden opgehaald.'})
+ })
+}
+async function changeAccess(email,revoke){
+ email=email.trim().toLowerCase();
+ if(!shelf.owner||!shelf.user)return;
+ if(email===shelf.user.email.toLowerCase()){toast('Je bent al beheerder.');return}
+ if(!/^[^@/\s]+@[^@/\s]+\.[^@/\s]+$/.test(email)){toast('Vul een geldig Google-e-mailadres in.');return}
+ if(!navigator.onLine||shelf.offline){toast('Maak eerst verbinding met internet.');return}
+ if(revoke&&!W.confirm('Toegang tot de bibliotheek intrekken voor '+email+'?'))return;
+ const epoch=shelf.epoch;
+ try{
+  const {fs,db}=await initLibrary();if(epoch!==shelf.epoch)return;
+  const ref=fs.doc(db,'libraryAccess',email);
+  if(revoke)await fs.deleteDoc(ref);
+  else await fs.setDoc(ref,{grantedAt:fs.serverTimestamp()});
+  if(epoch!==shelf.epoch)return;
+  if(!revoke)$('#grantForm')?.reset();
+  toast(revoke?'Toegang ingetrokken':'Toegang gegeven aan '+email)
+ }catch{toast('Wijziging mislukt. Controleer het adres en de toegangslijst.')}
+}
+async function offlineButton(b){
+ if(!shelf.owner)return;
+ if(shelf.cached){forgetOffline();b.textContent='Offline bewaren';redrawLibrary();return}
+ const epoch=shelf.epoch;b.disabled=true;
+ try{
+  if(!navigator.onLine||shelf.offline||!navigator.serviceWorker||!W.caches)throw Error();
+  await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(reject,10000))]);
+  const c=await caches.open('viewer-sdk-10.14.1');
+  for(const name of ['app','auth','firestore']){
+   const url=SDK+'firebase-'+name+'.js';
+   if(!await c.match(url))await c.add(url)
+  }
+  if(epoch!==shelf.epoch||!shelf.owner)return;
+  if(rememberOffline()){b.textContent='Offline kopie wissen';redrawLibrary();toast('Bibliotheek offline bewaard')}
+ }catch{toast('Offline opslaan mislukt. Controleer je verbinding en opslag.')}
+ finally{b.disabled=false}
+}
+function toggleStar(cid){
+ if(!shelf.user||!shelf.songs.some(x=>x.cid===cid))return;
+ const p=shelf.profile;p.stars=isFavorite(cid)?p.stars.filter(x=>x!==cid):[cid,...p.stars];saveProfile();
+ if(cur<0)$('#libResults').innerHTML=libraryListHTML();else render()
+}
+$('#libDialog').addEventListener('close',()=>{stopMembers?.();stopMembers=null;$('#libDialog').innerHTML=''});
+$('#libDialog').addEventListener('submit',e=>{e.preventDefault();changeAccess(e.target.querySelector('input').value,false)});
+$('#app').addEventListener('input',e=>{
+ if(e.target.id==='libSearch'){shelf.q=e.target.value;$('#libResults').innerHTML=libraryListHTML()}
+});
+$('#app').addEventListener('change',e=>{
+ if(e.target.id==='libSort'){shelf.profile.sort=e.target.value;saveProfile();$('#libResults').innerHTML=libraryListHTML()}
+});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.star)toggleStar(b.dataset.star);
+ else if(b.dataset.tab){shelf.view=b.dataset.tab;redrawLibrary()}
+ else if(b.id==='libLogin')signInViewer();
+ else if(b.id==='libRetry'){if(viewerSDK){const api=await viewerSDK;if(api)watchAccount(api,api.auth.currentUser)}else initLibrary()}
+ else if(b.id==='libLogout')signOutViewer();
+ else if(b.id==='libAccount')accountDialog();
+ else if(b.id==='libClose')closeAccess();
+ else if(b.id==='libOffline')offlineButton(b);
+ else if(b.dataset.revoke)changeAccess(b.dataset.revoke,true);
+ else if(b.id==='copyLibrary'){
+  copyPrivateLink()
+ }
+});
+async function copyPrivateLink(cid){
+ const url=location.origin+location.pathname+libraryURL(cid);
+ try{await navigator.clipboard.writeText(url);toast(cid?'Nummerlink gekopieerd. Alleen voor mensen met toegang.':'Bibliotheeklink gekopieerd')}
+ catch{W.prompt('Kopieer deze link',url)}
+}
+
 
 /* ===== iPhone: een app op het beginscherm heeft eigen opslag, los van Safari =====
    Dus wat in Safari is geopend, kent de app niet. Daarom:
@@ -561,15 +934,25 @@ function addRecent(ids){
   saveSt();if(!hashParts().id)render()}).catch(()=>{});
 }
 if(IOSAPP){const q=new URLSearchParams(W.location.search),ids=(q.get('s')||'').split('.').filter(Boolean),h=hashParts().id;
- if(h)ids.unshift(h);
- if(ids.length||W.location.search){addRecent(ids);history.replaceState(null,'',W.location.pathname)}}
+ if(h&&h!==LIB)ids.unshift(h);
+ if(ids.length||W.location.search){addRecent(ids);history.replaceState(null,'',W.location.pathname+(h===LIB?W.location.hash:''))}}
 else if(IOS){const m=document.querySelector('link[rel=manifest]');m&&m.remove()}
 function iosUrl(){if(!IOS||IOSAPP)return;const ids=st.recent.map(x=>x.id).slice(0,15).join('.'),u=W.location.pathname+(ids?'?s='+ids:'')+W.location.hash;
  if(u!==W.location.pathname+W.location.search+W.location.hash)try{history.replaceState(null,'',u)}catch(e){}}
 
 /* ===== routes: #<setlist>  of  #<setlist>/<nummer> ===== */
-function hashParts(){const h=decodeURIComponent(W.location.hash.slice(1)),[id,n]=h.split('/');return{id:id||'',n:n?Math.max(1,parseInt(n,10)||1):0}}
-async function route(){const{id,n}=hashParts();closeMenu();
+function hashParts(){
+ let h;try{h=decodeURIComponent(W.location.hash.slice(1))}catch{h=''}
+ const [id,n]=h.split('/');
+ if(id===LIB)return{id,cid:n||''};
+ return{id:id||'',n:n?Math.max(1,parseInt(n,10)||1):0}
+}
+function songLink(index){
+ const it=data.items[index];
+ return data.id===LIB?libraryURL(it?.cid):'#'+encodeURIComponent(data.id)+'/'+(index+1)
+}
+async function route(){const{id,n}=hashParts();closeMenu();closeAccess();loadingId='';
+ if(id===LIB){if(shelf.phase==='idle')initLibrary();showLibrary();return}
  if(!id){data=null;err='';cur=-1;render();return}
  const fresh=!data||data.id!==id;
  if(fresh){data=cacheGet(id);stale=false;err=''}
@@ -580,15 +963,20 @@ async function route(){const{id,n}=hashParts();closeMenu();
 /* ===== tekenen ===== */
 function topbar(kind){
  let back='',title='Omega Chordsheets',sub='Setlists van de band';
- if(kind==='song'){back=`<a class="tbb" href="#${esc(data.id)}" aria-label="Terug naar de setlist">${ic('back')}</a>`;title=data.name;sub='Nummer '+(cur+1)+' van '+data.items.length}
+ if(kind==='library'){sub='Persoonlijke bibliotheek'}
+ else if(kind==='song'&&data.id===LIB){
+  back='<a class="tbb" href="#bibliotheek" aria-label="Terug naar de bibliotheek">'+ic('back')+'</a>';
+  title='Bibliotheek';sub=shelf.offline?'Offline':'Nummer '+(cur+1)+' van '+data.items.length
+ }
+ else if(kind==='song'){back=`<a class="tbb" href="#${esc(data.id)}" aria-label="Terug naar de setlist">${ic('back')}</a>`;title=data.name;sub='Nummer '+(cur+1)+' van '+data.items.length}
  else if(kind==='list'){back=`<a class="tbb" href="#" aria-label="Alle setlists">${ic('back')}</a>`;title=data.name;sub=[dateLong(data.date),plural(data.items.length,'nummer','nummers')].filter(Boolean).join(' · ')}
  else if(kind==='msg'){back=`<a class="tbb" href="#" aria-label="Alle setlists">${ic('back')}</a>`;title='Setlist'}
- const pn=kind==='song'?`<a class="tbb${cur>0?'':' off'}" href="#${esc(data.id)}/${cur}" aria-label="Vorig nummer">${ic('prevs')}</a><a class="tbb${cur<data.items.length-1?'':' off'}" href="#${esc(data.id)}/${cur+2}" aria-label="Volgend nummer">${ic('nexts')}</a>`:'';
- return`<div class="tb">${back}${kind==='home'?logoSvg('logo'):''}<div class="tt"><b>${esc(title)}</b><small>${esc(sub)}</small></div>${pn}<button class="tbb" id="more" aria-label="Meer">${ic('more')}</button></div>`;
+ const pn=kind==='song'?`<a class="tbb${cur>0?'':' off'}" href="${songLink(cur-1)}" aria-label="Vorig nummer">${ic('prevs')}</a><a class="tbb${cur<data.items.length-1?'':' off'}" href="${songLink(cur+1)}" aria-label="Volgend nummer">${ic('nexts')}</a>`:'';
+ return`<div class="tb">${back}${kind==='home'||kind==='library'?logoSvg('logo'):''}<div class="tt"><b>${esc(title)}</b><small>${esc(sub)}</small></div>${kind==='song'&&data.id===LIB?starButton(data.items[cur].cid):''}${pn}<button class="tbb" id="more" aria-label="Meer">${ic('more')}</button></div>`;
 }
 function homeHTML(){
  const r=st.recent;
- return`<main><div class="home">${logoSvg('big')}<h1>Omega Chordsheets</h1><p>${IOSAPP?'Op de iPhone opent een link altijd in Safari, niet in deze app. Houd de link in WhatsApp ingedrukt, kies <b>Kopieer</b> en plak hem hieronder. Daarna staat de setlist ook hier.':'Open de link van een setlist die je hebt gekregen, bijvoorbeeld in WhatsApp. Daarna staat hij ook hier. Je kunt de link ook hieronder plakken.'}</p>
+ return`<main>${tabs(1)}<div class="home">${logoSvg('big')}<h1>Omega Chordsheets</h1><p>${IOSAPP?'Op de iPhone opent een link altijd in Safari, niet in deze app. Houd de link in WhatsApp ingedrukt, kies <b>Kopieer</b> en plak hem hieronder. Daarna staat de setlist ook hier.':'Open de link van een setlist die je hebt gekregen, bijvoorbeeld in WhatsApp. Daarna staat hij ook hier. Je kunt de link ook hieronder plakken.'}</p>
  <form class="add" id="addf"><input id="addi" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Plak de link van een setlist" aria-label="Link van een setlist">${navigator.clipboard&&navigator.clipboard.readText?`<button type="button" class="btn" id="paste">Plakken</button>`:''}<button class="btn pri">Openen</button></form>
  ${r.length?`<h2>Eerder geopend</h2><ul class="songs">${r.map(x=>{const d=x.date?new Date(x.date+'T12:00'):null,ok=d&&!isNaN(d);
   return`<li><a href="#${esc(x.id)}"><span class="dt">${ok?`<b>${d.getDate()}</b>${MONTHS[d.getMonth()]}`:ic('list')}</span><span class="t"><b>${esc(x.name||'Setlist laden…')}</b><small>${esc(dateLong(x.date))}</small></span>${ic('chev')}</a></li>`}).join('')}</ul>`:''}</div></main>`;
@@ -628,34 +1016,38 @@ function songHTML(){
  const copy=[P.meta.copyright,P.meta.ccli?'CCLI '+P.meta.ccli:''].filter(Boolean).join(' · ');
  b+=(copy?`<p class="cp">${esc(copy)}</p>`:'')+'</article>';
  const pv=data.items[cur-1],nx=data.items[cur+1];
- const nav=`<nav class="pn">${pv?`<a href="#${esc(data.id)}/${cur}">${ic('back')}<span>${esc(titleOfDoc(pv.song))}</span></a>`:'<span class="off"></span>'}<span class="pos">${cur+1} / ${data.items.length}</span>${nx?`<a class="nx" href="#${esc(data.id)}/${cur+2}"><span>${esc(titleOfDoc(nx.song))}</span>${ic('chev')}</a>`:'<span class="off"></span>'}</nav>`;
+ const nav=`<nav class="pn">${pv?`<a href="${songLink(cur-1)}">${ic('back')}<span>${esc(titleOfDoc(pv.song))}</span></a>`:'<span class="off"></span>'}<span class="pos">${cur+1} / ${data.items.length}</span>${nx?`<a class="nx" href="${songLink(cur+1)}"><span>${esc(titleOfDoc(nx.song))}</span>${ic('chev')}</a>`:'<span class="off"></span>'}</nav>`;
  return{bar:h,body:`<main>${b}</main>${nav}`};
 }
 let lastView='';
 function render(){
  prefs.footer=data&&data.footer!=null?data.footer:'Omega Kerk';
  const A=$('#app'),{id}=hashParts();let kind,body;
- if(!id){kind='home';body=homeHTML()}
+ if(id===LIB){kind=cur>=0?'song':'library';if(cur<0)body=libraryHTML()}
+ else if(!id){kind='home';body=homeHTML()}
  else if(!data){kind='msg';body=err==='gone'?`<div class="center">${ic('list')}<h2>Deze setlist is niet (meer) gedeeld</h2><p>Vraag om een nieuwe link.</p></div>`
   :err==='offline'?`<div class="center">${ic('wifi')}<h2>Geen internet</h2><p>Open de link nog een keer als je weer verbinding hebt.</p></div>`:`<div class="center"><div class="spin"></div><p>Setlist ophalen…</p></div>`}
  else if(cur<0||!data.items[cur]){kind='list';body=listHTML()}
  else kind='song';
  if(kind==='song'){const v=songHTML();A.innerHTML=`<div class="top">${topbar('song')}${v.bar}</div>${v.body}`}
  else A.innerHTML=`<div class="top">${topbar(kind)}</div>${body}`;
- const view=kind+':'+(data?data.id:'')+':'+cur;if(view!==lastView){lastView=view;W.scrollTo(0,0)}
- document.title=kind==='song'?titleOfDoc(data.items[cur].song)+' · '+data.name:kind==='list'?data.name:'Omega Setlists';
+ const view=kind+':'+(data?data.id:'')+':'+(id===LIB&&cur>=0?data.items[cur].cid:cur);if(view!==lastView){lastView=view;W.scrollTo(0,0)}
+ document.title=kind==='song'?titleOfDoc(data.items[cur].song)+' · '+data.name:kind==='list'?data.name:kind==='library'?'Bibliotheek | Omega Chordsheets':'Omega Setlists';
  wake();iosUrl();
 }
 
 /* ===== menu ===== */
 let menuFns=[];
 function openMenu(){const m=$('#menu'),{id}=hashParts(),it=data&&cur>=0?data.items[cur]:null,items=[];
+ if(it&&id===LIB)items.push({icon:'music',label:'Nummerlink kopiëren',fn:()=>copyPrivateLink(it.cid)});
  if(it)items.push({icon:'download',label:'PDF van dit nummer',fn:()=>pdfSong(it)});
- if(data&&id&&data.items.length)items.push({icon:'download',label:'PDF van de hele setlist',fn:pdfSet});
+ if(data&&id&&id!==LIB&&data.items.length)items.push({icon:'download',label:'PDF van de hele setlist',fn:pdfSet});
  if(items.length)items.push('-');
  if(hasNotes())items.push({icon:'note',label:st.notes?'Notities verbergen':'Notities tonen',fn:toggleNotes});
  items.push({icon:'guitar',label:st.guitar?'Gitaarmodus uitzetten':'Gitaarmodus (capo) aanzetten',fn:toggleGuitar});
  items.push({icon:'sun',label:'Thema: '+{system:'automatisch',light:'licht',dark:'donker'}[st.theme],fn:()=>{st.theme={system:'light',light:'dark',dark:'system'}[st.theme];saveSt();applyTheme();toast('Thema: '+{system:'automatisch (zoals je telefoon)',light:'licht',dark:'donker'}[st.theme])}});
+ if(id!==LIB)items.push({icon:'music',label:'Bibliotheek',fn:()=>{W.location.hash=LIB}});
+ if(id===LIB&&shelf.user)items.push({icon:'person',label:'Mijn account',fn:accountDialog});
  if(id)items.push({icon:'list',label:'Alle setlists',fn:()=>{W.location.hash=''}});
  menuFns=items;m.innerHTML=items.map((x,i)=>x==='-'?'<hr>':`<button data-i="${i}">${ic(x.icon)}<span>${esc(x.label)}</span></button>`).join('');m.hidden=false}
 function closeMenu(){$('#menu').hidden=true}
@@ -691,17 +1083,18 @@ let tx=null;
 W.addEventListener('touchstart',e=>{tx=e.touches.length===1&&cur>=0?{x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}:null},{passive:true});
 W.addEventListener('touchend',e=>{if(!tx||!data)return;const t=e.changedTouches[0],dx=t.clientX-tx.x,dy=t.clientY-tx.y,quick=Date.now()-tx.t<700;tx=null;
  if(!quick||Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*2)return;go(dx<0?1:-1)},{passive:true});
-function go(d){const j=cur+d;if(!data||cur<0||j<0||j>=data.items.length)return;W.location.hash=data.id+'/'+(j+1)}
+function go(d){if($('#libDialog').open)return;const j=cur+d;if(!data||cur<0||j<0||j>=data.items.length)return;W.location.hash=songLink(j)}
 document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(1);else if(e.key==='ArrowLeft')go(-1);else if(e.key==='Escape')closeMenu()});
 
 /* scherm aan laten zolang de viewer open is */
 let wl=null;
 async function wake(){try{if(!wl&&'wakeLock' in navigator&&document.visibilityState==='visible'&&data){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){wake();const{id}=hashParts();if(id&&data)fetchSet(id)}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){wake();const{id}=hashParts();if(id&&id!==LIB&&data)fetchSet(id)}});
 
 W.addEventListener('hashchange',route);
 try{const mq=W.matchMedia('(prefers-color-scheme: dark)');mq.addEventListener('change',applyTheme)}catch(e){}
 try{if('serviceWorker' in navigator&&/^https?:$/.test(W.location.protocol))navigator.serviceWorker.register('../sw.js').catch(()=>{})}catch(e){}
+if(!W.location.hash&&storage.get('start'))history.replaceState(null,'',W.location.pathname+W.location.search+libraryURL());
 applyTheme();route();
 }
 </script>

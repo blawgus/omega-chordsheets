@@ -455,15 +455,22 @@ function rowsFor(L,w,fs,n,flat){
  return rows.map(o=>{const any=hasCh&&o.some(p=>p.k==='c');
   return{h:(any?ch:0)+ly,ops:o.filter(p=>p.str.trim()).map(p=>p.k==='c'?{x:p.x,dy:ch*0.95,s:fs,b:1,str:p.str}:{x:p.x,dy:(any?ch:0)+ly*0.78,s:fs,str:p.str})}});
 }
-/* notities (in het blad met > of per setlist): kop (mag leeg) + tekst, regels met "Label: tekst" krijgen een vet label.
-   Akkoorden tussen haken, zoals [Am], worden getransponeerd en vet. */
+/* notities (in het blad met > ): kop (mag leeg) + tekst, regels met "Label: tekst" krijgen een vet label.
+   Akkoorden worden getransponeerd (toonsoort, eigen toonsoort, capo) en vet: tussen haken, zoals [Am],
+   maar ook los geschreven, zoals "Intro: C F Am G/B" of "C-F-G". */
 const noteChords=(t,n,flat)=>t.replace(/\[([^\]]+)\]/g,(a,c)=>isChord(c)?trChord(c,n||0,flat):c);
+function noteWord(x,n,flat){
+ if(/\[[^\]]+\]/.test(x))return{t:noteChords(x,n,flat),c:(x.match(/\[[^\]]+\]/g)||[]).some(y=>isChord(y.slice(1,-1)))?1:0};
+ const m=x.match(/^(.*?)([,.;:!?]*)$/),core=m[1],end=m[2];if(!core)return{t:x,c:0};
+ if(isChord(core))return{t:trChord(core,n||0,flat)+end,c:1};
+ const parts=core.split(/([-–])/);if(parts.length>1&&parts.every((p,i)=>i%2||isChord(p)))return{t:parts.map((p,i)=>i%2?p:trChord(p,n||0,flat)).join('')+end,c:1};
+ return{t:x,c:0}}
 function noteRows(b,w,fs,n,flat){
  const s=fs*0.92,lh=s*PT*1.32,sp=tw(' ',s,0),rows=b.head?[{h:(s+0.6)*PT*1.5,ops:[{x:0,dy:(s+0.6)*PT*1.05,s:s+0.6,b:1,str:clean(b.head)}]}]:[];
  for(const raw of String(b.text||'').replace(/\r/g,'').split('\n')){
   const line=raw.trim();if(!line){rows.push({h:lh*0.45,ops:[]});continue}
   const m=line.match(/^([^:.?!]{1,60}):(?:\s+(.*))?$/),words=[];
-  const add=(t,bold)=>t.split(/\s+/).filter(Boolean).forEach(x=>words.push(/\[[^\]]+\]/.test(x)?{t:noteChords(x,n,flat),b:1}:{t:x,b:bold}));
+  const add=(t,bold)=>t.split(/\s+/).filter(Boolean).forEach(x=>{const w=noteWord(x,n,flat);words.push({t:w.t,b:w.c||bold})});
   if(m){add(m[1]+':',1);add(m[2]||'',0)}else add(line,0);
   let ops=[],x=0;const flush=()=>{rows.push({h:lh,ops});ops=[];x=0};
   for(const wd of words){const ww=tw(wd.t,s,wd.b);if(x>0&&x+ww>w)flush();const last=ops[ops.length-1];
@@ -729,9 +736,24 @@ const rid=()=>{const a='abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ2345678
 const stab=v=>Array.isArray(v)?'['+v.map(stab).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stab(v[k])).join(',')+'}':JSON.stringify(v===undefined?null:v);
 function ensureCid(o,kind){if(!o.cid){o.cid=rid();(kind==='s'?qSongs:qSets).add(o.id);schedule()}return o.cid}
 function songDoc(s){const m=metaOf(s);return{id:s.id,title:titleOf(s),artist:(m.subtitle||'').trim(),key:(m.key||'').trim(),text:s.text,semi:s.semi||0,cols:s.cols===1?1:2,fs:s.fs||null}}
-function setDoc(sl){return{id:sl.id,name:sl.name||'',date:sl.date||'',cover:!!sl.cover,shared:!!sl.shared,footer:prefs.footer||'',
+/* Gedeelde links krijgen alleen de bladen van deze set. Geen openbare toegang tot /songs. */
+function sharedSheets(items,source){
+ const sheets={};
+ for(const {song} of items)if(song&&source.has(song)){
+  const {title,artist,key,text,cols,fs}=source.get(song);
+  sheets[song]={title:title||'',artist:artist||'',key:key||'',text:text||'',cols:cols||2,fs:fs||null}
+ }
+ return sheets
+}
+function setDoc(sl){const out={id:sl.id,name:sl.name||'',date:sl.date||'',cover:!!sl.cover,shared:!!sl.shared,footer:prefs.footer||'',
  items:sl.items.map(it=>{if(it.kind==='m')return{uid:it.uid||'',kind:'m',title:it.title||'',key:it.key||'',play:String(it.play||'').trim(),note:it.note||''};
-  const s=lib.songs.find(x=>x.id===it.song);if(!s||!s.cid)return null;const o={uid:it.uid||'',song:s.cid,semi:it.semi??s.semi??0};if(it.note)o.note=it.note;return o}).filter(Boolean)}}
+  const s=lib.songs.find(x=>x.id===it.song);if(!s||!s.cid)return null;const o={uid:it.uid||'',song:s.cid,semi:it.semi??s.semi??0};if(it.note)o.note=it.note;return o}).filter(Boolean)};
+ if(out.shared){
+  const ids=new Set(out.items.map(i=>i.song));
+  out.sheets=sharedSheets(out.items,new Map(lib.songs.filter(s=>ids.has(s.cid)).map(s=>[s.cid,songDoc(s)])))
+ }
+ return out
+}
 /* setlist-item uit Firestore: songOf zet een cloud-id om naar de lokale id */
 function itemIn(i,songOf){if(i.kind==='m')return{uid:i.uid||uid(),kind:'m',title:i.title||'',key:i.key||'',play:String(i.play||'').trim(),note:i.note||''};
  const id=songOf(i.song);if(!id)return null;const o={uid:i.uid||uid(),song:id,semi:i.semi??0};if(i.note)o.note=i.note;return o}
@@ -739,12 +761,20 @@ const upd=(col,cid,d)=>({update:{name:DOCN+'/'+col+'/'+cid,fields:ff({...d,updat
 async function commit(writes,tok){for(let i=0;i<writes.length;i+=400){const r=await fetch(FSB+':commit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({writes:writes.slice(i,i+400)})});if(!r.ok)throw{status:r.status}}}
 async function listAll(col,tok){const out=new Map();let pt='';
  do{const r=await fetch(FSB+'/'+col+'?pageSize=300'+(pt?'&pageToken='+encodeURIComponent(pt):''),{headers:{Authorization:'Bearer '+tok}});if(!r.ok)throw{status:r.status};
-  const j=await r.json();for(const d of j.documents||[])out.set(d.name.split('/').pop(),df(d.fields));pt=j.nextPageToken||''}while(pt);
+  const j=await r.json();for(const d of j.documents||[]){
+   const doc=df(d.fields);Object.defineProperty(doc,'_version',{value:d.updateTime});out.set(d.name.split('/').pop(),doc)
+  }pt=j.nextPageToken||''}while(pt);
  return out}
+/* Alleen de afgeleide kopie bijwerken. Een ondertussen ingetrokken link mag nooit opnieuw gaan werken. */
+function sheetWrite(cid,remote,sheets){
+ const write={update:{name:DOCN+'/setlists/'+cid,fields:ff({sheets})},updateMask:{fieldPaths:['sheets']}};
+ if(remote._version)write.currentDocument={updateTime:remote._version};
+ return write
+}
 /* pc: per cid een vingerafdruk van wat er bij de laatste sync online stond. Daarmee ziet cloudFull wat waar gewijzigd is. */
 const SKEY='omega-chordsheets-sync';
 const hsh=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(Math.imul(h,33)^t.charCodeAt(i))>>>0;return h.toString(36)+'.'+t.length.toString(36)};
-const dh=d=>{const o={...d};delete o.updated;delete o.footer;return hsh(stab(o))};
+const dh=d=>{const o={...d};delete o.updated;delete o.footer;delete o.sheets;return hsh(stab(o))};
 function knownGet(){try{return JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){return null}}
 function knownSet(k){try{localStorage.setItem(SKEY,JSON.stringify(k))}catch(e){}}
 /* telefoon: kopie van de online bibliotheek plus wat nog niet online staat, voor als er even geen internet is */
@@ -767,8 +797,17 @@ async function pushQueued(tok){
   for(const id of new Set(S)){const s=lib.songs.find(x=>x.id===id);if(s)w.push(upd('songs',ensureCid(s,'s'),songDoc(s)))}
   for(const id of new Set(Ls)){const sl=lib.setlists.find(x=>x.id===id);if(sl)w.push(upd('setlists',ensureCid(sl,'l'),setDoc(sl)))}
   for(const p of D)if(!w.some(x=>x.update&&x.update.name===DOCN+'/'+p))w.push({delete:DOCN+'/'+p});
+  if(S.length&&lib.setlists.some(sl=>sl.shared&&!Ls.includes(sl.id)&&sl.items.some(i=>S.includes(i.song)))){
+   const changed=new Map(w.filter(x=>x.update?.name.startsWith(DOCN+'/songs/')).map(x=>[x.update.name.split('/').pop(),df(x.update.fields)]));
+   for(const [cid,r] of await listAll('setlists',tok)){
+    if(!r.shared||!r.sheets||w.some(x=>(x.update?.name||x.delete)===DOCN+'/setlists/'+cid))continue;
+    if(!r.items.some(i=>changed.has(i.song)))continue;
+    const source=new Map([...Object.entries(r.sheets),...changed]);
+    w.push(sheetWrite(cid,r,sharedSheets(r.items,source)))
+   }
+  }
   await commit(w,tok);
-  if(mode==='fs'){const K=knownGet();if(K){for(const x of w){if(x.update)K[x.update.name.split('/').pop()]=dh(df(x.update.fields));else delete K[x.delete.split('/').pop()]}knownSet(K)}}
+  if(mode==='fs'){const K=knownGet();if(K){for(const x of w){if(x.updateMask)continue;if(x.update)K[x.update.name.split('/').pop()]=dh(df(x.update.fields));else delete K[x.delete.split('/').pop()]}knownSet(K)}}
   cacheSave();return true;
  }catch(e){S.forEach(x=>cS.add(x));Ls.forEach(x=>cL.add(x));D.forEach(x=>cD.add(x));cacheSave();cloudFail(e);return false}}
 function cloudPush(){clearTimeout(cT);return cq(async()=>{
@@ -828,6 +867,12 @@ function cloudFull(){return cq(async()=>{
    else for(const[col,o]of gone)wput(col,o.cid,(col==='songs'?songDoc:setDoc)(o))}
   if(orph.length){const tot=R.songs.size+R.setlists.size,many=orph.length>5&&orph.length>tot/2;
    if(!many||await ask('Online bibliotheek opruimen?','Online staan '+orph.length+' nummers en setlists die niet in je map "'+rootDir.name+'" staan. Zal ik ze online verwijderen? Kies "Nee" als je de verkeerde map hebt geopend.',['Ja, online verwijderen','Nee, laten staan'])===0)dels.push(...orph)}
+  for(const sl of lib.setlists){
+   const r=R.setlists.get(sl.cid),path='setlists/'+sl.cid;
+   if(!sl.shared||!r?.shared||wr.has(path)||dels.includes(path))continue;
+   const sheets=setDoc(sl).sheets;
+   if(stab(sheets)!==stab(r.sheets))wr.set(path,sheetWrite(sl.cid,r,sheets))
+  }
   await commit([...wr.values(),...dels.map(p=>({delete:DOCN+'/'+p}))],tok);knownSet(NK);cState='ok';
   if(qSongs.size||qSets.size)schedule();
   if(pulled){if(!song())songId=view==='lib'?((sorted()[0]||{}).id||null):null;if(view==='set'&&!setl()){view='lib';slId=null;slItem=null}if(slItem&&!curItem())slItem=null;renderAll();
@@ -840,6 +885,16 @@ async function cloudLoad(){clearTimeout(cRetry);cState='busy';cloudUI();
   if((cS.size||cL.size||cD.size)&&!(await pushQueued(tok))){cloudUI();return}
   const R={songs:await listAll('songs',tok),setlists:await listAll('setlists',tok)};
   if(cS.size||cL.size||cD.size){cloudSoon(300);return}/* intussen bewerkt: niets overschrijven, eerst versturen */
+  const snapshots=[];
+  for(const [cid,r] of R.setlists){
+   if(!r.shared)continue;
+   const sheets=sharedSheets(arr(r.items),R.songs);
+   if(stab(sheets)!==stab(r.sheets))snapshots.push(sheetWrite(cid,r,sheets))
+  }
+  if(snapshots.length){
+   await commit(snapshots,tok);
+   if(cS.size||cL.size||cD.size){cloudSoon(300);return}
+  }
   const ids=new Set(),byCid=new Map();
   const songs=[...R.songs].map(([cid,d])=>{let id=d.id||cid;if(ids.has(id))id=cid;ids.add(id);byCid.set(cid,id);return{id,cid,semi:d.semi||0,cols:d.cols===1?1:2,fs:d.fs||null,text:d.text||''}});
   const sets=[...R.setlists].map(([cid,d])=>{let id=d.id||cid;if(ids.has(id))id=cid;ids.add(id);

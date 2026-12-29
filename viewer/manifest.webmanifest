@@ -1,8 +1,8 @@
 {
   "id": "omega-viewer",
-  "name": "Omega Setlists",
+  "name": "Omega Chordsheets · Viewer",
   "short_name": "Omega",
-  "description": "Chordsheets en setlists van de band van Omega Kerk",
+  "description": "Persoonlijke muziekbibliotheek en gedeelde setlists van Omega Kerk",
   "lang": "nl",
   "start_url": "./",
   "scope": "./",

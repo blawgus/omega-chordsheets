@@ -323,6 +323,79 @@ dialog.stage[open]{display:flex;flex-direction:column;overflow:hidden;padding:en
  .stageTop small:not(.stageTop>small){display:none}
 }
 
+/* Click targets are part of the display only. The PDF stays unchanged. */
+.pages g[data-piano]{cursor:pointer;outline:none}
+.pages g[data-piano] rect{fill:#ffedb9;stroke:#e6b645;stroke-width:.09}
+.pages g[data-piano]:hover rect,.pages g[data-piano]:focus-visible rect{fill:#ffc348;stroke:#9c6110;stroke-width:.24}
+#songPiano svg{width:17px}
+.sheet button.pianoChord,.performance button.pianoChord{
+ display:inline-flex;align-items:center;justify-content:center;vertical-align:baseline;
+ margin:.09em .08em .12em -.19em;min-height:1.39em;height:auto;min-width:1.48em;max-width:none;
+ background:#fff0c8;border:1px solid #efcc7e;border-radius:.32em;box-shadow:0 1px 0 #9c690c33;
+ padding:.04em .25em;color:#744204;font:inherit;font-weight:750;line-height:1.14;
+ cursor:pointer;white-space:nowrap;word-spacing:normal;touch-action:manipulation
+}
+:root[data-theme=dark] .sheet .pianoChord,.performance button.pianoChord{color:#ffd16c;background:#3c301d;border-color:#785a27;box-shadow:0 1px 0 #0f0d09}
+.sheet button.pianoChord:is(:hover,:focus-visible),.performance button.pianoChord:is(:hover,:focus-visible){background:#ffc348;color:#171c29;border-color:#edaa26}
+.sheet .word,.performance p>span{max-width:100%}
+.sheet .w{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.sheet .cl,.performance .inst{line-height:1.7;word-spacing:.2em}
+.sheet .cl .pianoChord,.performance .inst .pianoChord{margin-inline:0}
+.sheet .w i:not(:empty),.performance p strong{padding-right:.27em}
+body:has(.pianoDialog[open]){overflow:hidden}
+dialog.pianoDialog{
+ color-scheme:dark;background:#1a202c;color:#f8f9fc;padding:22px 24px 24px;
+ width:min(580px,calc(100vw - 24px));max-width:none;max-height:calc(100vh - 26px);max-height:calc(100dvh - 26px);
+ overflow:auto;overscroll-behavior:contain;border:1px solid #394355;border-radius:22px;box-shadow:0 24px 90px #070d18aa;
+ font:15px/1.35 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+}
+dialog.pianoDialog::backdrop{background:#0b1120a3;backdrop-filter:blur(4px)}
+.pianoDialog button{font:600 14px/1.12 "Segoe UI",system-ui,sans-serif;cursor:pointer;color:#e3e7ed;background:#293142;border:1px solid #3a4559;min-height:36px;border-radius:9px;padding:0 12px;flex-shrink:0;touch-action:manipulation}
+.pianoDialog button:hover{border-color:#f6c563}
+.pianoDialog button[aria-pressed=true]{background:#ffc348;border-color:#ffc348;color:#131923}
+.pianoDialog button:focus-visible{outline:2px solid #ffc348;outline-offset:2px}
+.pianoTop,.pianoTop span,.chordTitle,.hands,.hands span,.pianoOptions,.pianoShelf>div{display:flex;align-items:center}
+.pianoTop{justify-content:space-between}
+.pianoTop span,.pianoShelf small{font-weight:650;font-size:12px;letter-spacing:.13em;text-transform:uppercase;gap:10px;color:#ffca66}
+.pianoTop button{width:36px;padding:0;font:24px/1 system-ui}
+.chordTitle{gap:16px;margin:6px 0 16px;flex-wrap:wrap}
+.chordTitle b{font-size:clamp(29px,6vw,40px);line-height:1.2;letter-spacing:-.03em;overflow-wrap:anywhere}
+.chordTitle span{color:#c3ccdc}
+.keyboard{background:#0d121d;border-radius:12px;padding:9px;box-shadow:0 1px 0 #3b4658}
+.pianoKeys{display:block;width:100%;height:auto;border-radius:4px;overflow:hidden}
+.hands{justify-content:center;flex-wrap:wrap;gap:8px 26px;margin:18px 0 4px;color:#c3ccdc;font-size:14px}
+.hands span{gap:7px;line-height:1.3}
+.hands span:before{content:"";height:10px;width:10px;border-radius:50%;background:#ffc348;flex:none}
+.hands .bassHand:before{background:#73caff}
+.hands b{color:#fff;font-size:16px;white-space:nowrap}
+.pianoOptions{justify-content:center;gap:6px;flex-wrap:wrap;margin:15px 0 6px}
+.pianoOptions button{font-size:13px;font-weight:550}
+.pianoShelf{margin-top:19px;border-top:1px solid #344052;padding-top:16px}
+.pianoShelf small{display:block;color:#aab7ca;font-size:10px}
+.pianoShelf>div{position:relative;gap:7px;overflow-x:auto;scrollbar-width:thin;margin:6px -4px -6px;padding:5px 4px 7px}
+.pianoShelf button{font-size:16px;min-width:44px}
+@media(max-width:540px){
+ dialog.pianoDialog{padding:14px;border-radius:17px}
+ .chordTitle{gap:8px;margin:5px 0 13px}
+ .chordTitle span,.hands{font-size:13px}
+ .keyboard{padding:5px}
+ .hands{gap:6px 16px;margin-top:12px}
+ .hands b{font-size:14px}
+ .pianoOptions{gap:4px}
+ .pianoOptions button{font-size:12px;padding:0 8px}
+ .pianoOptions:has(button:nth-child(4)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pianoShelf{margin-top:14px;padding-top:13px}
+}
+@media(max-height:500px){
+ dialog.pianoDialog{padding:10px 14px}
+ .pianoTop{float:right}
+ .pianoTop span{display:none}
+ .chordTitle{margin-block:0 8px}
+ .chordTitle b{font-size:26px}
+ .keyboard{width:min(100%,380px);margin:auto;padding:5px}
+ .hands,.pianoOptions,.pianoShelf{margin-top:8px}
+}
+
 </style>
 </head>
 <body>
@@ -476,7 +549,7 @@ function rowsFor(L,w,fs,n,flat){
   const tk=L.raw.replace(/\|/g,' | ').trim().split(/\s+/).map(x=>isChord(x.replace(/,$/,''))?trChord(x,n,flat):x);
   const rows=[];let ops=[],x=0;const sp=tw('   ',fs,1);
   for(const t of tk){const W=tw(t,fs,1);if(x>0&&x+W>w){rows.push(ops);ops=[];x=0}ops.push({x,str:t});x+=W+sp}
-  rows.push(ops);return rows.map(o=>({h:ch*1.3,ops:o.map(p=>({x:p.x,dy:ch,s:fs,b:1,str:p.str}))}));
+  rows.push(ops);return rows.map(o=>({h:ch*1.3,ops:o.map(p=>({x:p.x,dy:ch,s:fs,b:1,str:p.str,role:isChord(p.str.replace(/,$/,''))?'chord':'symbol'}))}));
  }
  const hasCh=L.segs.some(s=>s.c),groups=lyricWords(L.segs);
  const rows=[];
@@ -698,11 +771,15 @@ function setlistPages(sl){const items=setRows(sl),songs=items.filter(x=>x.song);
 
 /* ===== svg preview ===== */
 function svgPage(p){
- let h=`<svg viewBox="0 0 ${PW} ${PH}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Voorbeeld chordsheet"><rect width="${PW}" height="${PH}" fill="#fff"/>`;
+ let h=`<svg viewBox="0 0 ${PW} ${PH}" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Voorbeeld chordsheet"${p.singleSheet?' data-piano-group':''}><rect width="${PW}" height="${PH}" fill="#fff"/>`;
  for(const o of p.ops){
   if(o.k==='logo'){h+=`<path transform="translate(${o.x} ${o.y}) scale(${o.w/LOGO_W})" fill="#FAB52D" fill-rule="evenodd" d="${LOGO_D}"/>`;continue}
   if(o.k==='rect'){h+=`<rect x="${o.x}" y="${o.y.toFixed(2)}" width="${o.w}" height="${o.h}" fill="${o.c}"/>`;continue}
-  h+=`<text x="${o.x.toFixed(2)}" y="${o.y.toFixed(2)}" font-family="Helvetica, Arial, sans-serif" font-size="${(o.s*PT).toFixed(3)}"${o.b?' font-weight="700"':''}${o.i?' font-style="italic"':''} fill="${o.c||'#111111'}"${o.a==='end'?' text-anchor="end"':''} xml:space="preserve">${esc(clean(o.str))}</text>`;
+  const label=`<text x="${o.x.toFixed(2)}" y="${o.y.toFixed(2)}" font-family="Helvetica, Arial, sans-serif" font-size="${(o.s*PT).toFixed(3)}"${o.b?' font-weight="700"':''}${o.i?' font-style="italic"':''} fill="${o.c||'#111111'}"${o.a==='end'?' text-anchor="end"':''} xml:space="preserve">${esc(clean(o.str))}</text>`;
+  if(o.role==='chord'&&pianoShape(o.str)){
+   const em=o.s*PT,pad=em*.17,w=tw(o.str,o.s,1),c=esc(pianoSymbol(o.str));
+   h+=`<g role="button" tabindex="0" aria-haspopup="dialog" aria-label="${c} op piano" data-piano="${c}"><title>${c} op piano</title><rect x="${o.x-pad}" y="${o.y-.88*em}" width="${w+2*pad}" height="${1.12*em}" rx="${.21*em}"/>${label}</g>`
+  }else h+=label;
  }
  return h+'</svg>';
 }
@@ -829,6 +906,157 @@ function noteBody(text,n,flat){return String(text||'').replace(/\r/g,'').split('
 const moRow=m=>`<li class="mo"><span class="num">·</span><span class="t"><b>${esc(m.title)}</b><small>${esc([playOf(m),m.key].filter(Boolean).join(' · '))}</small>${String(m.note||'').trim()?`<div class="mon">${noteBody(m.note,0,false)}</div>`:''}</span></li>`;
 const titleOfDoc=s=>(parse(s.text).meta.title||s.title||'Zonder titel').trim();
 
+// Shared by the editor preview, Viewer and live stage. All intervals are semitones.
+const pianoIcon='<svg width="22" height="17" viewBox="0 0 22 17" aria-hidden="true"><rect x="1" y="1" width="20" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1v9M11 1v9M16 1v9" stroke="currentColor" stroke-width="2.7"/><path d="M6 9v7M11 9v7M16 9v7" stroke="currentColor"/></svg>';
+function pianoSymbol(raw){
+ return String(raw||'').trim().replace(/,$/,'').replace(/^\((.+)\)$/,'$1').replace(/♯/g,'#').replace(/♭/g,'b')
+}
+function pianoShape(symbol,turn=0){
+ const m=pianoSymbol(symbol).match(/^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/);
+ if(!m)return null;
+ const [,root,tail,bass]=m;
+ const mm=tail.replace(/[()]/g,'').match(/^(maj|M|min|m|dim|°|ø|aug|\+)?(13|11|9|7|6|5|4|2)?(.*)$/);
+ let [,kind='',ext='',rest]=mm;
+ const minor=['m','min','ø'].includes(kind),dim=['dim','°'].includes(kind),aug=['aug','+'].includes(kind);
+ const major7=['maj','M'].includes(kind);
+ if(kind==='ø'&&!ext)ext='7';
+ const degrees=new Map([[1,0],[3,minor||dim?3:4],[5,aug?8:dim||kind==='ø'?6:7]]);
+ const natural={1:0,2:2,3:4,4:5,5:7,6:9,7:10,9:2,11:5,13:9};
+ if(ext==='5')degrees.delete(3);
+ if(ext==='4')degrees.delete(3);
+ if(['2','4','6'].includes(ext))degrees.set(+ext,natural[ext]);
+ if(+ext>=7)degrees.set(7,major7?11:dim?9:10);
+ for(const d of [9,11,13])if(+ext>=d)degrees.set(d,natural[d]);
+ let sus=ext==='4'?'4':'';
+ while(rest){
+  const token=rest.match(/^(sus[24]?|(?:add|no|maj|M|#|b)(?:13|11|[1-79]))/);
+  if(!token)return null;
+  const t=token[1],d=Number(t.match(/\d+/)?.[0]||4);
+  if(t.startsWith('sus')){sus=String(d);degrees.delete(3);degrees.set(d,natural[d])}
+  else if(t.startsWith('no'))degrees.delete(d);
+  else if(t.startsWith('add'))degrees.set(d,natural[d]);
+  else if(t==='maj7'||t==='M7')degrees.set(7,11);
+  else if(t[0]==='b'||t[0]==='#')degrees.set(d,natural[d]+(t[0]==='b'?-1:1));
+  else return null;
+  rest=rest.slice(t.length)
+ }
+ // Keep extended chords playable in one hand by omitting the natural fifth
+ // and the unaltered eleventh when a thirteenth is specified.
+ if(+ext>=11&&degrees.get(5)===7)degrees.delete(5);
+ if(ext==='13'&&degrees.get(11)===5)degrees.delete(11);
+ const ints=[...new Set(degrees.values())].sort((a,b)=>a-b);
+ if(!ints.length||ints.length>5||ints[0]!==0)return null;
+ const base=NI[root]+(NI[root]<7?60:48);
+ const flats=root.includes('b')||(!root.includes('#')&&(root==='F'||(minor&&['C','D','F','G'].includes(root))||degrees.get(7)===10&&['C','F'].includes(root)));
+ const keys=flats?FL:SH;
+ const right=ints.map(i=>({n:base+i,name:i?keys[(base+i)%12]:root}));
+ for(let i=0;i<turn%right.length;i++){const a=right.shift();right.push({...a,n:a.n+12})}
+ const left=bass?{n:base-12+(NI[bass]-NI[root]+12)%12,name:bass,bass:true}:null;
+ let desc=sus?'Sus'+sus:ext==='5'?'Kwint':dim?'Verminderd':aug?'Overmatig':kind==='ø'?'Halfverminderd':minor?'Mineur':'Majeur';
+ if(+ext>=11)desc=ext==='13'?'13 zonder kwint en 11':'11 zonder kwint';
+ else if(ext==='7'&&!sus&&!dim&&!aug&&kind!=='ø')desc=major7?'Majeur 7':minor?'Mineur 7':'Dominant 7';
+ else if(ext==='2'||tail.includes('add2'))desc+=' met toegevoegde 2';
+ return {right,left,desc:desc+(left?' · '+bass+' in de bas':'')}
+}
+function pianoKeys(shape){
+ const active=[...(shape.left?[shape.left]:[]),...shape.right],pressed=new Map(active.map(a=>[a.n,a]));
+ const black=n=>[1,3,6,8,10].includes(n%12);
+ let lo=active[0].n-3,hi=active.at(-1).n+3;
+ while(black(lo))lo--;while(black(hi))hi++;
+ const whites=[],blacks=[];
+ for(let n=lo;n<=hi;n++)if(black(n))blacks.push([n,whites.length]);else whites.push(n);
+ const width=whites.length*52,h=Math.max(174,Math.min(245,width*.333));
+ const label=(n,x,y,size)=>{
+  const note=pressed.get(n),text=note?.name||(n%12===0?'C'+(n/12-1):'');
+  if(!text)return '';
+  return `<text x="${x}" y="${y}" fill="${note?'#121b2d':'#7a8594'}" font-size="${note?size:14}" text-anchor="middle" font-weight="${note?750:500}">${esc(text)}</text>`
+ };
+ const key=(n,x,w,height,dark)=>{
+  const selected=pressed.get(n),fill=selected?(selected.bass?'#73caff':'#ffc348'):dark?'#1a202c':'#f9fafc';
+  const face=selected?(selected.bass?'#3489bf':'#ce8614'):dark?'#080b11':'#bbc4cf';
+  return `<g${selected?' data-pressed="'+n+'"':''}><rect x="${x}" y="0" width="${w}" height="${height}" rx="5" fill="${face}"/><rect x="${x}" y="-5" width="${w}" height="${height}" rx="5" fill="${fill}"/>${selected?`<circle cx="${x+w/2}" cy="${height-(dark?42:49)}" r="4.3" fill="#121b2d"/>`:''}${label(n,x+w/2,height-16,dark?17:21)}</g>`
+ };
+ const alt=active.map(x=>x.name).join(', ');
+ return `<svg class="pianoKeys" role="img" aria-label="Toetsen van links naar rechts: ${esc(alt)}" viewBox="0 0 ${width} ${h}">`+
+ whites.map((n,i)=>key(n,i*52+1,50,h,false)).join('')+
+ blacks.map(([n,i])=>key(n,i*52-17,34,Math.round(h*.6),true)).join('')+'</svg>'
+}
+function pianoButton(chord){
+ const symbol=pianoSymbol(chord);
+ if(!pianoShape(symbol))return esc(chord);
+ return `<button type="button" class="pianoChord" data-piano="${esc(symbol)}" aria-haspopup="dialog" aria-label="${esc(symbol)} op piano">${esc(chord)}</button>`
+}
+function instrumentChords(raw,n,flat){
+ return raw.replace(/\|/g,' | ').trim().split(/\s+/).map(x=>{
+  const c=x.replace(/,$/,'');
+  return isChord(c)?pianoButton(trChord(c,n,flat))+(c===x?'':','):`<span class="sym">${esc(x)}</span>`
+ }).join(' ')
+}
+let pianoDialog=null;
+function closePiano(){
+ if(pianoDialog){pianoDialog.close();pianoDialog.remove();pianoDialog=null}
+}
+function showPiano(first,chords=[first],capo=0){
+ const symbols=[...new Set(chords.map(pianoSymbol))].filter(x=>pianoShape(x));
+ if(!symbols.length)return;
+ closePiano();
+ let current=Math.max(0,symbols.indexOf(pianoSymbol(first))),turn=0,sounding=false;
+ const dlg=document.createElement('dialog');
+ dlg.className='pianoDialog';dlg.setAttribute('aria-label','Pianoakkoorden');pianoDialog=dlg;
+ document.body.appendChild(dlg);
+ function draw(){
+  const raw=symbols[current],concert=trChord(raw,capo,/^[A-G]b/.test(raw)),symbol=sounding?concert:raw,shape=pianoShape(symbol,turn);
+  const old=dlg.querySelector(':focus')?.dataset.pkey;
+  const noteList=shape.right.map(k=>esc(k.name)).join(' · ');
+  const selector=(id,txt,on)=>`<button data-pkey="${id}" aria-pressed="${on}">${esc(txt)}</button>`;
+  dlg.innerHTML=`<div class="pianoTop"><span>${pianoIcon}Piano</span><button data-pkey="close" aria-label="Sluiten" autofocus>×</button></div>
+  ${capo?`<div class="pianoOptions">${selector('shape','Capo '+capo+' · '+raw,!sounding)}${selector('concert','Klinkend · '+concert,sounding)}</div>`:''}
+  <div class="chordTitle" aria-live="polite"><b>${esc(symbol)}</b><span>${esc(shape.desc)}</span></div>
+  <div class="keyboard">${pianoKeys(shape)}</div>
+  <div class="hands">${shape.left?`<span class="bassHand">Links <b>${esc(shape.left.name)}</b></span>`:''}<span>Rechts <b>${noteList}</b></span></div>
+  ${shape.right.length>1?`<div class="pianoOptions">${shape.right.map((k,i)=>selector('turn'+i,i?i+'e omkering':'Grondligging',i===turn)).join('')}</div>`:''}
+  ${symbols.length>1?`<div class="pianoShelf"><small>Andere akkoorden</small><div>${symbols.map((x,i)=>selector('chord'+i,sounding?trChord(x,capo,/^[A-G]b/.test(x)):x,i===current)).join('')}</div></div>`:''}`;
+  if(dlg.open&&old)dlg.querySelector('[data-pkey="'+old+'"]')?.focus({preventScroll:true});
+  const shelf=dlg.querySelector('.pianoShelf>div'),selected=shelf?.querySelector('[aria-pressed=true]');
+  if(selected)shelf.scrollLeft=selected.offsetLeft-(shelf.clientWidth-selected.offsetWidth)/2;
+ }
+ dlg.addEventListener('click',e=>{
+  if(e.target===dlg){
+   const b=dlg.getBoundingClientRect();
+   if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closePiano();
+   return
+  }
+  const action=e.target.closest('button')?.dataset.pkey;if(!action)return;
+  if(action==='close')return closePiano();
+  if(action.startsWith('turn'))turn=Number(action.slice(4));
+  else if(action.startsWith('chord')){current=Number(action.slice(5));turn=0}
+  else sounding=action==='concert';
+  draw()
+ });
+ dlg.addEventListener('keydown',e=>{
+  e.stopPropagation();
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+   e.preventDefault();current=(current+symbols.length+(e.key==='ArrowRight'?1:-1))%symbols.length;turn=0;draw()
+  }
+ });
+ dlg.addEventListener('close',()=>{if(pianoDialog===dlg)pianoDialog=null;dlg.remove()});
+ dlg.showModal();draw();dlg.querySelector('[data-pkey=close]').focus({preventScroll:true})
+}
+function openPianoFrom(target){
+ const group=target.closest('[data-piano-group],.sheet,.performance');
+ const symbols=group?[...group.querySelectorAll('[data-piano]')].map(b=>b.dataset.piano):[target.dataset.piano];
+ showPiano(target.dataset.piano,symbols,Number(group?.dataset.pianoCapo)||0)
+}
+document.addEventListener('click',e=>{
+ const target=e.target.closest?.('[data-piano]');
+ if(target)openPianoFrom(target)
+});
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Enter'&&e.key!==' ')return;
+ const target=e.target.closest?.('g[data-piano]');
+ if(target){e.preventDefault();e.stopPropagation();openPianoFrom(target)}
+},true);
+
 // Offline artwork. The same song always has the same miniature landscape.
 const landscapes=[
  ['#152c41','#587889','#ffc071','#d6824b','#845457','#403747','#161d30'],
@@ -909,6 +1137,7 @@ function beatClock(){
 }
 let stageSession=null;
 function closeStage(){
+ closePiano();
  if(!stageSession)return;
  stageSession.close();stageSession.remove();stageSession=null
 }
@@ -961,8 +1190,8 @@ function startStage(items,index=0,options={}){
    if(L.t==='gap')return '<div class="rest"></div>';
    if(L.t==='nt')return notes?`<aside>${esc(L.text.split(/(\s+)/).map(x=>noteWord(x,n,flat).t).join(''))}</aside>`:'';
    if(L.t==='cm')return `<aside>${esc(L.text)}</aside>`;
-   if(L.t==='ch')return chords?`<p class="inst">${L.raw.replace(/\|/g,' | ').trim().split(/\s+/).map(x=>esc(isChord(x)?trChord(x,n,flat):x)).join('  ')}</p>`:'';
-   return '<p>'+lyricWords(L.segs).map(g=>'<span>'+g.map(p=>`<span>${chords&&p.c?`<strong>${esc(trChord(p.c,n,flat))}</strong>`:''}${esc(p.x||' ')}</span>`).join('')+'</span>').join('')+'</p>'
+   if(L.t==='ch')return chords?`<p class="inst">${instrumentChords(L.raw,n,flat)}</p>`:'';
+   return '<p>'+lyricWords(L.segs).map(g=>'<span>'+g.map(p=>`<span>${chords&&p.c?`<strong>${pianoButton(trChord(p.c,n,flat))}</strong>`:''}${esc(p.x||' ')}</span>`).join('')+'</span>').join('')+'</p>'
   };
   const button=(act,txt,desc,more='')=>`<button data-act="${act}" aria-label="${desc}" title="${desc}" ${more}>${txt}</button>`;
   dlg.innerHTML=`<div class="stageTop">${button('close','×','Sluiten (Esc)')}<div><b>${esc(P.meta.title||'Naamloos')}</b><small>${esc(info.join('  ·  '))}</small></div>
@@ -978,6 +1207,7 @@ function startStage(items,index=0,options={}){
   <div class="performance" tabindex="0" style="font-size:${zoom}px"><div>${P.secs.map((sec,i)=>`<section data-part="${i}">${sec.name?`<h2>${esc(sec.name)}</h2>`:''}${sec.lines.map(line).join('')}</section>`).join('')}
   ${items[index+1]?button('next','Volgende · '+esc(parse(items[index+1].song.text).meta.title||'Naamloos')+'  →','Volgende'):''}</div></div>`;
   const pane=find('.performance');
+  pane.dataset.pianoCapo=it.capo||0;
   if(keep)pane.scrollTop=fraction*(pane.scrollHeight-pane.clientHeight);
   pane.focus({preventScroll:true});
   find('[data-auto]').disabled=pane.scrollHeight<=pane.clientHeight+1;
@@ -991,6 +1221,7 @@ function startStage(items,index=0,options={}){
  });
  dlg.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.piano){stop();return}
   if(b.dataset.jump!==undefined){
    stop();find(`[data-part="${b.dataset.jump}"]`).scrollIntoView({block:'start'});find('.performance').focus({preventScroll:true});return
   }
@@ -1405,14 +1636,14 @@ function lineHTML(L,n,flat){
  if(L.t==='gap')return'<div class="gap"></div>';
  if(L.t==='cm')return`<p class="cm">${esc(L.text)}</p>`;
  if(L.t==='nt')return st.notes?`<div class="nt nti">${noteBody(L.text,n,flat)}</div>`:'';
- if(L.t==='ch')return`<p class="cl">${L.raw.replace(/\|/g,' | ').trim().split(/\s+/).map(x=>isChord(x.replace(/,$/,''))?esc(trChord(x,n,flat)):`<span class="sym">${esc(x)}</span>`).join(' ')}</p>`;
+ if(L.t==='ch')return`<p class="cl">${instrumentChords(L.raw,n,flat)}</p>`;
  const hc=L.segs.some(g=>g.c);let h='';
  /* meerdere spaties (van akkoorden-boven-de-tekst uitlijnen) worden één spatie: de akkoorden staan hier al boven hun woord */
  for(const word of lyricWords(L.segs)){
   h+='<span class="word">';
   for(const g of word){
    const c=g.c?(isChord(g.c)?trChord(g.c,n,flat):g.c):'';
-   h+=`<span class="w">${hc?`<i>${esc(c)}</i>`:''}${g.x?esc(g.x.replace(/\s+/g,' ')):'&nbsp;'}</span>`
+   h+=`<span class="w">${hc?`<i>${c?pianoButton(c):''}</i>`:''}${g.x?esc(g.x.replace(/\s+/g,' ')):'&nbsp;'}</span>`
   }
   h+='</span>'
  }
@@ -1428,7 +1659,7 @@ function songHTML(){
   <button class="tog" id="zo" aria-label="Kleinere letters">A−</button><button class="tog" id="zi" aria-label="Grotere letters">A+</button></div>`
   +(st.guitar?`<div class="bar capobar"><span class="lbl">Capo</span><span class="keyctl"><button id="cdn" aria-label="Capo lager">${ic('minus')}</button><span class="kname">${cp||'–'}<small>${cp?'FRET':'GEEN'}</small></span><button id="cup" aria-label="Capo hoger">${ic('plus')}</button></span>
    ${k?`<span class="shape">speel <b>${esc(k.name)}</b>-vorm</span>`:''}<span class="sp"></span>${auto?'':`<button class="chipb" id="cauto" title="Terug naar de voorgestelde capo">Auto</button>`}</div>`:'');
- let b=`<article class="sheet${st.chords?'':' nochords'}" style="--z:${st.zoom}"><h1>${esc(titleOfDoc(s))}</h1>${P.meta.subtitle?`<p class="ar">${esc(P.meta.subtitle)}</p>`:''}
+ let b=`<article class="sheet${st.chords?'':' nochords'}" data-piano-capo="${cp}" style="--z:${st.zoom}"><h1>${esc(titleOfDoc(s))}</h1>${P.meta.subtitle?`<p class="ar">${esc(P.meta.subtitle)}</p>`:''}
   <p class="mt">${[snd?'Toonsoort <b>'+esc(snd.name)+'</b>':'',cp?'<span class="cbadge">Capo '+cp+(k?' · '+esc(k.name)+'-vorm':'')+'</span>':'',P.meta.tempo?'BPM '+esc(P.meta.tempo):'',P.meta.time?'Maat '+esc(P.meta.time):''].filter(Boolean).join(' · ')}</p>`;
  for(const sec of P.secs){
   const cl=/^(chorus|refrein)\b/i.test(sec.name)?' class="refrain"':'';
@@ -1517,7 +1748,7 @@ let tx=null;
 W.addEventListener('touchstart',e=>{tx=e.touches.length===1&&cur>=0?{x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}:null},{passive:true});
 W.addEventListener('touchend',e=>{if(!tx||!data)return;const t=e.changedTouches[0],dx=t.clientX-tx.x,dy=t.clientY-tx.y,quick=Date.now()-tx.t<700;tx=null;
  if(!quick||Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*2)return;go(dx<0?1:-1)},{passive:true});
-function go(d){if(stageSession||$('#libDialog').open)return;const j=cur+d;if(!data||cur<0||j<0||j>=data.items.length)return;W.location.hash=songLink(j)}
+function go(d){if(pianoDialog||stageSession||$('#libDialog').open)return;const j=cur+d;if(!data||cur<0||j<0||j>=data.items.length)return;W.location.hash=songLink(j)}
 document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(1);else if(e.key==='ArrowLeft')go(-1);else if(e.key==='Escape')closeMenu()});
 
 /* scherm aan laten zolang de viewer open is */

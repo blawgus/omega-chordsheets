@@ -1,7 +1,7 @@
 // Service worker: makes the installed app (editor and viewer) work offline.
 // Network first (so updates arrive by themselves), cache as fallback when offline.
 // Only static files. Never store Firestore responses or login requests here.
-const V = 'omega-242f56ba38';
+const V = 'omega-fa3934b8e2';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
   'viewer/', 'viewer/index.html', 'viewer/manifest.webmanifest'];
 
